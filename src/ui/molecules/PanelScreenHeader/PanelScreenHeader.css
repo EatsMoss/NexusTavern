@@ -97,6 +97,11 @@
   flex-shrink: 0;
 }
 
+.bb-panel-screen-header--subscreen {
+  padding: 8px 0;
+  border-bottom: none;
+}
+
 .bb-panel-screen-header--page {
   padding: 2px 0;
   border-bottom: none;

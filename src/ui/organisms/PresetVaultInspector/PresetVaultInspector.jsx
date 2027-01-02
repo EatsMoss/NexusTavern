@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
@@ -115,8 +115,24 @@ export function PresetVaultInspector({
   const [exportWithConnection, setExportWithConnection] = useState(false);
   const [unsavedSwitchTarget, setUnsavedSwitchTarget] = useState(null);
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
+  const [isStickyBarDetached, setIsStickyBarDetached] = useState(false);
 
   const fileInputRef = useRef(null);
+  const stickySentinelRef = useRef(null);
+
+  useEffect(() => {
+    const sentinel = stickySentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return undefined;
+    const scrollRoot = sentinel.closest('.bb-tome__body, .bb-mobile-scroll, .bb-overlay-scroll-area__viewport');
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsStickyBarDetached(!entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0) + 12);
+      },
+      { root: scrollRoot || null, threshold: 0 },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, []);
 
   const cardsByAvatar = useMemo(() => {
     const map = new Map();
@@ -310,8 +326,9 @@ export function PresetVaultInspector({
         />
 
         <div className="bb-preset-content">
+        <div ref={stickySentinelRef} className="bb-preset-sticky-sentinel" aria-hidden="true" />
         <section
-          className={`bb-preset-dropzone bb-preset-header-bar ${isDraggingFiles ? 'is-dragging-file' : ''}`}
+          className={`bb-preset-dropzone bb-preset-header-bar bb-preset-sticky-bar ${isStickyBarDetached ? 'is-stuck' : ''} ${isDraggingFiles ? 'is-dragging-file' : ''}`.trim()}
           onDragOver={(e) => {
             if (e.dataTransfer?.types?.includes('Files')) {
               e.preventDefault();
@@ -442,6 +459,7 @@ export function PresetVaultInspector({
                 );
               }}
             />
+        </section>
         {currentSelectedName && (
             <CharacterBindingBar
               inline
@@ -469,7 +487,6 @@ export function PresetVaultInspector({
               onSelectCharacter={onSelectCharacter}
             />
         )}
-        </section>
 
         <Divider fullBleed />
 

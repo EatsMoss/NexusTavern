@@ -16,11 +16,12 @@ describe('LiveMD toolbar responsive layout', () => {
     assert.match(rule('bb-md-toolbar-group'), /max-width: 100%/);
   });
 
-  it('retains the LiveMD switch and compact button styling in the shared editor', () => {
+  it('keeps LiveMD always enabled without a toggle button in the shared editor', () => {
     const jsx = readFileSync(new URL('../src/ui/organisms/MarkdownEditor/MarkdownEditor.jsx', import.meta.url), 'utf8');
     assert.match(rule('bb-md-toolbar-right'), /flex-shrink: 0/);
     assert.match(jsx, /className="bb-md-toolbar-right"/);
-    assert.match(jsx, /<span>LiveMD<\/span>/);
+    assert.match(jsx, /const liveMd = true;/);
+    assert.doesNotMatch(jsx, /<span>LiveMD<\/span>|bb-md-livemd-toggle/);
     assert.match(css, /@container \(max-width: 680px\)/);
   });
 });

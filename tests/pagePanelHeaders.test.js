@@ -14,6 +14,19 @@ test('desktop page headers reuse the UI-kit header and semantic edge-to-edge div
   assert.match(source('ui/tokens/AtomsMoleculesShowcase.jsx'), /title="Characters"\s+count=\{24\}\s+variant="page"\s+fullBleed/);
 });
 
+test('subscreen headers omit the bottom border and do not add a divider by default', () => {
+  const header = source('ui/molecules/PanelScreenHeader/PanelScreenHeader.jsx');
+  const css = source('ui/molecules/PanelScreenHeader/PanelScreenHeader.css');
+  assert.match(css, /\.bb-panel-screen-header--subscreen\s*\{[^}]*border-bottom: none;/);
+  assert.match(header, /variant = 'subscreen',\s+fullBleed = false,/);
+});
+
+test('subscreen headers have equal vertical padding without changing page headers', () => {
+  const css = source('ui/molecules/PanelScreenHeader/PanelScreenHeader.css');
+  assert.match(css, /\.bb-panel-screen-header--subscreen\s*\{[^}]*padding: 8px 0;/);
+  assert.match(css, /\.bb-panel-screen-header--page\s*\{[^}]*padding: 2px 0;/);
+});
+
 test('desktop page actions and counts reuse existing components without mobile relocation', () => {
   const characters = source('features/characters/CharacterTome.jsx');
   const chats = source('ui/organisms/TimelineBranchList/TimelineBranchList.jsx');

@@ -377,6 +377,10 @@
   flex: 1 1 auto;
 }
 
+.bb-gs-lorebook-options .bb-starred-dropdown-list {
+  gap: 6px;
+}
+
 .bb-gs-lorebook-options .bb-starred-dropdown-item {
   min-height: 58px;
   padding: 6px 10px 6px 7px;

@@ -123,7 +123,7 @@ test('compact library tabs add two horizontal pixels using spacing tokens withou
   const spacing = (name) => Number(tokens.match(new RegExp(`--${name}: (\\d+)px;`))?.[1]);
   assert.equal(spacing('bb-space-1'), 4, 'vertical padding remains four pixels');
   assert.equal(spacing('bb-space-2') + spacing('bb-space-1') / 2, 10, 'horizontal padding increases from eight to ten pixels');
-  assert.match(css, /\.bb-m3-tabs--secondary \.bb-m3-tab\s*\{[^}]*padding: 7px 4px 9px;/, 'other secondary tabs retain their padding');
+  assert.match(css, /\.bb-m3-tabs--secondary \.bb-m3-tab\s*\{[^}]*min-height: calc\(var\(--bb-search-height, 38px\) - 2px\);[^}]*padding: 4px 4px 5px;/, 'secondary tabs match search height');
 });
 
 test('compact library tabs use the same explicit gap between pills and within their content', () => {

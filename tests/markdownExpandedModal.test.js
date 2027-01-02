@@ -10,7 +10,7 @@ const wrapper = source.slice(source.indexOf('export function MarkdownEditor('), 
 const { code } = await transformWithEsbuild(wrapper, 'markdown-expanded.jsx', { loader: 'jsx', format: 'cjs', jsx: 'transform' });
 
 function renderWrapper(props) {
-  const state = [false, props.defaultLiveMd ?? true];
+  const state = [false];
   const Field = () => null;
   const Dialog = () => null;
   let index = 0;
@@ -52,18 +52,13 @@ test('every MarkdownEditor exposes expansion without an opt-in and opens the sha
   assert.equal(mounted.render()[1], false);
 });
 
-test('plain and live modes are shared between inline and expanded fields', () => {
-  const mounted = renderWrapper({ defaultLiveMd: false });
+test('LiveMD is always enabled without a mode toggle between inline and expanded fields', () => {
+  const mounted = renderWrapper({ value: 'Hello' });
   mounted.render()[0].props.onExpand();
-  let [inline, dialog] = mounted.render();
-  assert.equal(inline.props.defaultLiveMd, false);
-  let expanded = dialog.props.children.props.children.props.children;
-  assert.equal(expanded.props.defaultLiveMd, false);
-  expanded.props.onLiveModeChange(true);
-  [inline, dialog] = mounted.render();
-  expanded = dialog.props.children.props.children.props.children;
-  assert.equal(inline.props.defaultLiveMd, true);
-  assert.equal(expanded.props.defaultLiveMd, true);
+  const [inline, dialog] = mounted.render();
+  const expanded = dialog.props.children.props.children.props.children;
+  assert.equal(inline.props.onLiveModeChange, undefined);
+  assert.equal(expanded.props.onLiveModeChange, undefined);
   expanded.props.onExpand();
   assert.equal(mounted.render()[1], false);
 });

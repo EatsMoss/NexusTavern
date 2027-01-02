@@ -138,32 +138,34 @@ export function CollapsibleTreeGroup({
           </Tooltip>
         )}
 
+        {!isGhost && !forceOpen && (
+          <button
+            type="button"
+            tabIndex={-1}
+            data-bb-nodrag="1"
+            aria-label={effectiveOpen ? `Collapse ${title}` : `Expand ${title}`}
+            className="bb-tree-group__collapse-btn"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (!isGhost && !suppressToggleRef?.current) {
+                onToggleOpen?.(!open);
+              }
+            }}
+          >
+            <Icon
+              name="chevronDown"
+              size={14}
+              className={`bb-tree-group__chevron ${!effectiveOpen ? 'is-collapsed' : ''}`.trim()}
+            />
+          </button>
+        )}
+
         {indicator && <span className="bb-tree-group__indicator">{indicator}</span>}
 
         <div className="bb-tree-group__lead">
-          {!forceOpen && (
-            <button
-              type="button"
-              tabIndex={-1}
-              data-bb-nodrag="1"
-              aria-label={effectiveOpen ? `Collapse ${title}` : `Expand ${title}`}
-              className="bb-tree-group__collapse-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                if (!isGhost && !suppressToggleRef?.current) {
-                  onToggleOpen?.(!open);
-                }
-              }}
-            >
-              <Icon
-                name="chevronDown"
-                size={15}
-                className={`bb-tree-group__chevron ${!effectiveOpen ? 'is-collapsed' : ''}`.trim()}
-              />
-            </button>
-          )}
           <span className="bb-tree-group__icon" aria-hidden="true">
-            <Icon name={resolvedIcon} size={variant === 'section' ? 15 : 14} />
+            <Icon name={resolvedIcon} size={variant === 'section' ? 14 : 13} />
           </span>
           <div className="bb-tree-group__titles">
             <div className="bb-tree-group__title-row">
@@ -187,17 +189,6 @@ export function CollapsibleTreeGroup({
             onClick={(e) => e.stopPropagation()}
           >
             {headerActions}
-            {typeof enabled === 'boolean' && typeof onToggleEnabled === 'function' && (
-              <Switch
-                bare
-                size="sm"
-                checked={enabled}
-                disabled={controlsDisabled}
-                busy={controlsDisabled}
-                title={enableTooltip}
-                onChange={(val) => onToggleEnabled(val)}
-              />
-            )}
             {hasKebab && (
               <KebabMenu
                 size="sm"
@@ -205,6 +196,19 @@ export function CollapsibleTreeGroup({
                 title={kebabTitle || title}
                 items={kebabItems}
               />
+            )}
+            {typeof enabled === 'boolean' && typeof onToggleEnabled === 'function' && (
+              <span className="bb-tree-group__switch-cell">
+                <Switch
+                  bare
+                  size="sm"
+                  checked={enabled}
+                  disabled={controlsDisabled}
+                  busy={controlsDisabled}
+                  title={enableTooltip}
+                  onChange={(val) => onToggleEnabled(val)}
+                />
+              </span>
             )}
           </div>
         )}

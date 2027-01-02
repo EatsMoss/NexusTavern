@@ -8,11 +8,32 @@
   flex-direction: column;
   gap: var(--bb-space-2, 8px);
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
+  flex: 1 0 auto;
+  min-height: 100%;
 }
 
 .bb-rx-sheet.is-subscreen {
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 1 0 auto;
+  min-height: 100%;
+}
+
+/* Extend only the scroll viewport into the tome gutter; content keeps its inset. */
+.bb-tome__body:has(.bb-rx-sheet) {
+  --bb-divider-inset: 12px;
+  width: calc(100% + 2 * var(--bb-divider-inset));
+  margin-inline: calc(-1 * var(--bb-divider-inset));
+  padding-inline: var(--bb-divider-inset);
+  padding-bottom: 0;
+  box-sizing: border-box;
+}
+
+.bb-category-workspace__scroll:has(.bb-rx-sheet) {
+  padding-bottom: 0;
+}
+
+.bb-view-transition-stage:has(> .bb-rx-sheet) {
+  flex: 1 0 auto;
+  height: auto;
 }
 
 .bb-rx-search-row {
@@ -26,9 +47,50 @@
   min-width: 0;
 }
 
-.bb-rx-primary-cta.bb-m3-btn {
-  padding: 0 13px;
-  flex-shrink: 0;
+/* --- Floating Sticky Footer Bar (matches PromptManager) --- */
+.bb-rx-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: auto;
+  margin-inline: calc(-1 * var(--bb-divider-inset, 12px));
+  padding: 26px var(--bb-divider-inset, 12px) 12px;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    color-mix(in srgb, var(--bb-tome-surface-bg, var(--md-sys-color-background)) 78%, transparent) 42%,
+    color-mix(in srgb, var(--bb-tome-surface-bg, var(--md-sys-color-background)) 96%, transparent) 100%
+  );
+}
+
+.bb-rx-footer > * {
+  pointer-events: auto;
+}
+
+.bb-rx-footer-btn--accent-circle.bb-m3-btn--icon-only {
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background: var(--md-sys-color-primary);
+  border-color: transparent;
+  color: var(--md-sys-color-on-primary);
+}
+
+.bb-rx-footer-btn--accent-circle.bb-m3-btn--icon-only .bb-m3-btn__icon {
+  color: currentColor;
+}
+
+.bb-rx-footer-btn--accent-circle.bb-m3-btn--icon-only:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 88%, var(--md-sys-color-on-primary));
+  border-color: transparent;
+  color: var(--md-sys-color-on-primary);
+}
+
+.bb-rx-footer-btn--accent-circle.bb-m3-btn--icon-only:hover:not(:disabled) .bb-m3-btn__icon {
+  color: currentColor;
 }
 
 .bb-rx-rules {
@@ -39,7 +101,7 @@
 .bb-rx-sheet__body {
   display: flex;
   flex-direction: column;
-  gap: var(--bb-space-2, 8px);
+  gap: 6px;
   padding-bottom: 14px;
   flex: 1 1 auto;
 }
@@ -78,9 +140,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  min-height: var(--bb-list-row-height, 42px);
-  padding: 5px 18px 5px 13px;
+  gap: 6px;
+  min-height: var(--bb-list-row-compact-height, 38px);
+  padding: 2px 10px 2px 5px;
   border: none;
   border-bottom: 1px solid color-mix(in srgb,
     var(--bb-accent-border, var(--md-sys-color-primary)) 22%,
@@ -121,19 +183,59 @@
 .bb-rx-folder__left {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
   min-width: 0;
   flex: 1 1 auto;
   color: var(--bb-ink-heading);
-  font-size: var(--bb-body-size);
+  font-size: calc(13px * var(--bb-font-scale, 1));
   font-weight: 600;
 }
 
 .bb-rx-folder__right {
   display: inline-flex;
   align-items: center;
-  gap: var(--bb-space-2, 8px);
+  gap: 4px;
   flex-shrink: 0;
+}
+
+.bb-rx-switch-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  flex-shrink: 0;
+}
+
+.bb-rx-folder__collapse-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background: transparent;
+  color: var(--bb-ink-muted);
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.bb-rx-folder__collapse-btn:hover {
+  background: var(--bb-btn-flat-hover-bg, var(--bb-page-card-hover));
+  color: var(--bb-ink-heading);
+}
+
+.bb-rx-folder__chevron {
+  color: inherit;
+  transition: transform 0.15s ease;
+}
+
+.bb-rx-folder__chevron.is-collapsed {
+  transform: rotate(-90deg);
 }
 
 .bb-rx-folder__body {
@@ -142,25 +244,29 @@
   flex-direction: column;
   gap: 6px;
   margin: 0;
-  padding: 6px 5px;
+  padding: 4px 4px;
+}
+
+.bb-rx-folder__body .bb-rx-item {
+  padding-right: 5px;
 }
 
 .bb-rx-folder__body > .bb-sortable-tree-drop-indicator {
-  left: 5px;
-  right: 5px;
+  left: 4px;
+  right: 4px;
 }
 
 .bb-rx-folder__empty {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: var(--bb-list-row-height, 42px);
-  padding: 8px 12px;
+  min-height: var(--bb-list-row-compact-height, 38px);
+  padding: 6px 10px;
   border: 1px dashed var(--bb-page-border-mid, var(--bb-page-border));
   border-radius: var(--md-sys-shape-corner-xs, 6px);
   background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
   color: var(--bb-ink-muted);
-  font-size: calc(12.5px * var(--bb-font-scale, 1));
+  font-size: calc(12px * var(--bb-font-scale, 1));
   font-style: italic;
 }
 
@@ -173,10 +279,10 @@
 .bb-rx-item {
   display: flex;
   align-items: center;
-  gap: var(--bb-space-2, 8px);
-  min-height: 44px;
-  padding: 5px 8px;
-  border-radius: var(--bb-control-radius, 8px);
+  gap: 6px;
+  min-height: 38px;
+  padding: 3px 10px 3px 5px;
+  border-radius: var(--bb-list-card-radius, 6px);
   border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
   transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
@@ -217,9 +323,11 @@
 }
 
 @media (hover: none), (pointer: coarse) {
-  .bb-rx-item__grip {
+  .bb-rx-item__grip,
+  .bb-rx-folder__collapse-btn {
     width: 28px;
-    height: 32px;
+    min-width: 28px;
+    height: 28px;
   }
 }
 
@@ -228,7 +336,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   cursor: pointer;
 }
 
@@ -277,7 +385,7 @@
 .bb-rx-item__controls {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex-shrink: 0;
 }
 

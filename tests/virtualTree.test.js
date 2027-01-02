@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildVirtualTreeLayout, sliceVirtualTree } from '../src/ui/molecules/VirtualTree/virtualTreeMath.js';
+import { buildVirtualTreeLayout, sliceVirtualTree, measureVirtualTreeSlots } from '../src/ui/molecules/VirtualTree/virtualTreeMath.js';
 
 const entries = (count) => Array.from({ length: count }, (_, index) => ({ key: `entry:${index}` }));
 const mounted = (slice) => slice.parts.reduce((count, part) => count + (part.node ? 1 + (part.children ? mounted(part.children) : 0) : 0), 0);
@@ -54,6 +54,41 @@ describe('virtual nested tree geometry', () => {
     assert.equal(layout.height, 212);
     verifyHeight(sliceVirtualTree(layout, { scrollTop: 100, viewportHeight: 1, overscan: 0 }));
     verifyHeight(sliceVirtualTree(buildVirtualTreeLayout([])));
+  });
+
+  it('preserves compact manager geometry and every logical drag slot', () => {
+    const layout = buildVirtualTreeLayout([{ key: 'folder', open: true, children: entries(3000) }], {
+      itemHeight: 38, headerHeight: 38, groupPadding: 3, gap: 3, groupGap: 3,
+    });
+    const metrics = measureVirtualTreeSlots(layout, { top: -30000, left: 10, width: 400 });
+    assert.equal(metrics.get('folder').rects.length, 3000);
+    assert.equal(metrics.get('folder').gap, 3);
+    assert.equal(metrics.get('root').headerRects[0].height, 38);
+    const slice = sliceVirtualTree(layout, { scrollTop: 30000, pinnedKeys: new Set(['entry:0']) });
+    assert.ok(mounted(slice) < 42);
+    verifyHeight(slice);
+  });
+
+  it('uses per-node estimates until an exceptional row is measured', () => {
+    const nodes = [{ key: 'history', estimatedHeight: 90 }, { key: 'prompt' }];
+    assert.equal(buildVirtualTreeLayout(nodes, { itemHeight: 38, gap: 3 }).height, 131);
+    assert.equal(buildVirtualTreeLayout(nodes, { itemHeight: 38, gap: 3, measurements: new Map([['item:history', 120]]) }).height, 161);
+  });
+
+  it('windows prompts, regex and the lorebook library with shared logical drag metrics', () => {
+    const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+    for (const path of ['src/ui/organisms/PromptManager/PromptManager.jsx', 'src/ui/organisms/RegexManager/RegexManager.jsx']) {
+      const component = read(path);
+      assert.match(component, /<VirtualTree nodes=\{virtualNodes\}/);
+      assert.match(component, /measureSlots: \(\) => virtualMetricsRef.current\?\.\(\)/);
+      assert.match(component, /pinnedKeys=/);
+      assert.doesNotMatch(component, /visibleChildren.map|folder.items.map\(\(script, ruleIndex\) => renderRuleSlot/);
+    }
+    const library = read('src/features/worlds/JournalHubView.jsx');
+    assert.match(library, /<VirtualTree nodes=\{folderNodes\}/);
+    assert.match(library, /<VirtualTree nodes=\{bookNodes\}/);
+    assert.match(library, /stack\?\.headerRects\[index\]/);
+    assert.doesNotMatch(library, /measureDirectSlots\(|fld.items.map\(\(w, bIdx\)/);
   });
 
   it('connects the shared UI-kit window to the real scroll viewport and preserves drag sources', () => {

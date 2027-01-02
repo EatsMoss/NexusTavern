@@ -161,10 +161,10 @@ test('Prompt Manager keeps row token badges text-only and sizes raw/history colu
   assert.doesNotMatch(manager, /<Badge[^>]*icon="tokenStack"/);
   assert.match(manager, /<TokenCountChip tokens=\{totalEnabledTokens\}/);
   assert.match(manager, /triggerClassName="bb-pm-tokens-raw-slot"/);
-  assert.match(css, /\.bb-pm-cols:has\(\.bb-pm-tokens-raw\)\s*\{\s*grid-template-columns: max-content max-content 36px;/);
+  assert.match(css, /\.bb-pm-cols:has\(\.bb-pm-tokens-raw\)\s*\{\s*grid-template-columns: max-content max-content 34px;/);
   assert.match(css, /\.bb-pm-tokens-raw-slot\s*\{\s*grid-column: 1;/);
   assert.doesNotMatch(css, /\.bb-pm-tokens-raw\s*\{[^}]*grid-column:/);
-  assert.match(css, /grid-template-columns: var\(--bb-pm-copy-width\) var\(--bb-pm-unlink-width\) max-content 36px;/);
+  assert.match(css, /grid-template-columns: max-content 34px;/);
   assert.match(css, /\.bb-pm-tokens-raw \.bb-m3-badge__label\s*\{\s*text-decoration: line-through;/);
 });
 

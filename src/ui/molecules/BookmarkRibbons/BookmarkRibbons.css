@@ -215,7 +215,8 @@
 
 .bb-m3-tabs--secondary .bb-m3-tab {
   min-width: 54px;
-  padding: 7px 4px 9px;
+  min-height: calc(var(--bb-search-height, 38px) - 2px);
+  padding: 4px 4px 5px;
 }
 
 /* Content-sized secondary navigation leaves room for adjacent library actions. */

@@ -150,7 +150,7 @@ export function PluginsTomeContent({
   const activeExtensionTitle = activeThirdParty?.name || BUILTIN_EXTENSION_TITLES[activeExtensionId] || '';
 
   return (
-      <Root className={workspace ? 'bb-plugins-workspace' : undefined}>
+      <Root className={workspace ? 'bb-plugins-workspace' : 'bb-plugins-tome-shell'}>
         {workspace && <CategoryWorkspaceSidebar as="nav" className="bb-plugins-workspace__sidebar" aria-label="Plugin categories">
           <CategoryWorkspaceTitle icon="puzzle">Plugins</CategoryWorkspaceTitle>
           <div className="bb-category-workspace__items">
@@ -162,7 +162,7 @@ export function PluginsTomeContent({
           <div className="bb-category-workspace__footer"><CategoryWorkspaceItem active={Boolean(managerView)} className="bb-plugins-workspace__manage" aria-current={managerView ? 'page' : undefined}
             onClick={openManager}><Icon name="settings" /><span>Manage plugins</span></CategoryWorkspaceItem></div>
         </CategoryWorkspaceSidebar>}
-        <Main className={workspace ? 'bb-plugins-workspace__main' : undefined}>
+        <Main className={workspace ? 'bb-plugins-workspace__main' : 'bb-plugins-tome-shell'}>
           {workspace && <CategoryWorkspacePath className="bb-plugins-workspace__path">
             {!managerView && activeExtensionId && <Button variant="b2" size="sm" icon="arrowLeft" aria-label="Back to Plugins" onClick={goBack} />}
             <nav className="bb-category-workspace__crumbs" aria-label="Plugins path">
@@ -183,7 +183,7 @@ export function PluginsTomeContent({
           {workspace && (managerView || !activeExtensionId) && <CategoryWorkspaceHeader className="bb-plugins-workspace__header"
             title={managerView ? 'Manage plugins' : currentCategory.title}
             description={managerView ? 'Install, update, enable or remove external plugins.' : currentCategory.description} />}
-          <Scroll {...(workspace ? { watchValue: `${category}:${activeExtensionId}:${Boolean(managerView)}` } : {})}>
+          <Scroll className={workspace ? undefined : 'bb-plugins-tome-shell'} {...(workspace ? { watchValue: `${category}:${activeExtensionId}:${Boolean(managerView)}` } : {})}>
         <Suspense
           fallback={
             <ProgressIndicator

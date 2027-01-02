@@ -30,6 +30,7 @@ import {
   resolvePromptItemId,
 } from '@core/presets/promptGroupsModel.js';
 import { useSortableTreeDrag } from '../../molecules/SortableTree/useSortableTreeDrag.js';
+import { VirtualTree } from '../../molecules/VirtualTree/VirtualTree.jsx';
 import { computeVerticalSlotDisplacement, computeDropIndicatorBox } from '../../molecules/SortableTree/sortableTreeMath.js';
 import './PromptManager.css';
 import '../../molecules/SortableTree/SortableTree.css';
@@ -37,6 +38,7 @@ import '../../molecules/SortableTree/SortableTree.css';
 const COLLAPSED_GROUPS_KEY = 'nexustavern_pm_collapsed_groups_v1';
 const BULK_SNAPSHOT_KEY = 'nexustavern_pm_bulk_snapshot_v1';
 const ORDER_LOCKED_KEY = 'nexustavern_pm_order_locked_v1';
+const PROMPT_TREE_LAYOUT = { gap: 3, groupGap: 3, itemHeight: 38, headerHeight: 38, groupPadding: 3 };
 
 function loadOrderLocked() {
   if (typeof window === 'undefined') return false;
@@ -117,6 +119,7 @@ export function PromptManager({
   );
 
   const rootListRef = useRef(null);
+  const virtualMetricsRef = useRef(null);
   const groupBodyRefs = useRef(new Map());
   const treeRef = useRef([]);
   const suppressNextClickRef = useRef(false);
@@ -536,6 +539,7 @@ export function PromptManager({
 
   const handleStartPointerDrag = useSortableTreeDrag({
     rootListRef, groupBodyRefs, suppressNextClickRef, setDragState,
+    measureSlots: () => virtualMetricsRef.current?.() || new Map(),
     onMove: moveTreeNode,
     disabled: isOrderLocked || Boolean(searchQuery.trim()) || filterMode !== 'all',
     slotAttribute: 'data-pm-slot',
@@ -568,6 +572,34 @@ export function PromptManager({
     },
     [searchQuery, filterMode],
   );
+
+  const virtualNodes = useMemo(() => {
+    const filtering = Boolean(searchQuery.trim()) || filterMode !== 'all';
+    const query = searchQuery.trim().toLowerCase().replace(/^<+|\/?>+$/g, '');
+    const build = (nodes, scopeId = 'root', includeAll = false) => nodes.flatMap((node, index) => {
+      if (node.type === 'group') {
+        const matchesGroup = Boolean(query) && filterMode === 'all'
+          && sanitizeXmlTagName(node.xmlTag || node.groupName).includes(query);
+        const children = build(node.children || [], node.groupId, includeAll || matchesGroup);
+        if (filtering && !matchesGroup && !includeAll && !children.length) return [];
+        return [{ key: node.groupId, node, scopeId, index, children,
+          open: filtering || !collapsedGroupIds.has(node.groupId), emptyBodyHeight: 52 }];
+      }
+      if (filtering && !includeAll && !matchesFilter(node.prompt)) {
+        if (node.prompt?.identifier !== 'chatHistory') return [];
+        const userVisible = onPatchOaiField && matchesFilter(buildUserMessagePrompt(oaiData || {}));
+        const injectsVisible = showExtensionPrompts && [...beforeChatHistoryInjects, ...afterChatHistoryInjects]
+          .some((entry) => matchesFilter(entry.prompt));
+        if (!userVisible && !injectsVisible) return [];
+      }
+      return [{ key: node.prompt.identifier, node, scopeId, index,
+        estimatedHeight: node.prompt.identifier === 'chatHistory' ? 90 : 38 }];
+    });
+    return build(promptTree);
+  }, [promptTree, searchQuery, filterMode, collapsedGroupIds, matchesFilter, onPatchOaiField, oaiData,
+    showExtensionPrompts, beforeChatHistoryInjects, afterChatHistoryInjects]);
+  const pinnedPromptKeys = useMemo(() => new Set(dragState?.node
+    ? [dragState.node.groupId || dragState.node.prompt?.identifier] : []), [dragState?.node]);
 
   const renderRoleIndicator = (isMarker, role) => {
     if (isMarker) {
@@ -717,8 +749,6 @@ export function PromptManager({
           </div>
 
           <div className="bb-pm-cols" data-pm-nodrag="1" onClick={(e) => e.stopPropagation()}>
-            <span className="bb-pm-col-empty" aria-hidden="true" />
-            <span className="bb-pm-col-empty" aria-hidden="true" />
             <Tooltip content={`${entry.tokens || 0} estimated tokens injected by ${entry.extensionName}`}>
               <Badge counter size="sm" mono className="bb-pm-tokens">{formatCompactTokens(entry.tokens)}</Badge>
             </Tooltip>
@@ -779,18 +809,22 @@ export function PromptManager({
             <span className="bb-pm-collapse-chevron" aria-hidden="true">
               <Icon name={isCollapsed ? 'chevronRight' : 'chevronDown'} size={15} />
             </span>
-            <span className="bb-pm-emoji-slot" aria-hidden="true">
-              <Icon name="puzzle" size={15} />
-            </span>
-            <span className="bb-pm-name">{title}</span>
-            <Badge size="xs" variant="subtle">
-              {enabledEntries.length}/{visibleEntries.length}
-            </Badge>
+            <div className="bb-pm-main-col">
+              <span className="bb-pm-emoji-slot" aria-hidden="true">
+                <Icon name="puzzle" size={15} />
+              </span>
+              <span className="bb-pm-name">{title}</span>
+              <Badge size="xs" variant="subtle">
+                {enabledEntries.length}/{visibleEntries.length}
+              </Badge>
+            </div>
             <TokenCountChip tokens={totalTokens} size="xs" />
           </div>
           {!isCollapsed && (
             <div className="bb-pm-group-body bb-pm-ext-folder__body">
-              {visibleEntries.map((entry) => renderExtensionInjectRow(entry))}
+              <VirtualTree nodes={visibleEntries.map((entry) => ({ key: entry.id, entry }))}
+                layoutOptions={PROMPT_TREE_LAYOUT} resetScroll={false}
+                renderItem={(node) => renderExtensionInjectRow(node.entry)} />
             </div>
           )}
         </div>
@@ -798,7 +832,7 @@ export function PromptManager({
     );
   };
 
-  const renderPromptRow = (node, scopeId, idx) => {
+  const renderPromptRow = (node, scopeId, idx, forceVisible = false) => {
     const p = node.prompt;
     const isChatHistory = p.identifier === 'chatHistory';
     const isHistoryCollapsed = isChatHistory && collapsedGroupIds.has('chatHistory') && !searchQuery.trim() && filterMode === 'all';
@@ -825,9 +859,9 @@ export function PromptManager({
     const userMessagePrompt = isChatHistory ? buildUserMessagePrompt(oaiData || {}) : null;
     const userMessageVisible = isChatHistory && onPatchOaiField &&
       (!isFilterActive || matchesFilter(userMessagePrompt) || matchesFilter(p));
-    const selfVisible = !isFilterActive || matchesFilter(p) || userMessageVisible;
+    const selfVisible = !isFilterActive || matchesFilter(p) || userMessageVisible || (!isChatHistory && forceVisible);
 
-    if (!isChatHistory && !selfVisible) return null;
+    if (!isChatHistory && !selfVisible && !forceVisible) return null;
 
     const beforeInjectNodes = isChatHistory
       ? renderExtensionInjectFolder(
@@ -851,8 +885,8 @@ export function PromptManager({
     if (
       isChatHistory &&
       !selfVisible &&
-      beforeInjectNodes.length === 0 &&
-      afterInjectNodes.length === 0
+      !beforeInjectNodes &&
+      !afterInjectNodes
     ) {
       return null;
     }
@@ -963,73 +997,77 @@ export function PromptManager({
             data-pm-nodrag="1"
             onClick={(e) => e.stopPropagation()}
           >
-            {isChatHistory && chatHistorySavedTokens > 0 ? (
-              <Tooltip
-                triggerClassName="bb-pm-tokens-raw-slot"
-                content={`Raw uncompressed chat tokens without regex/recap: ${chatHistoryRawTokens.toLocaleString('en-US')}`}
-              >
-                <Badge counter size="sm" mono className="bb-pm-tokens-raw">{formatCompactTokens(chatHistoryRawTokens)}</Badge>
-              </Tooltip>
+            {isChatHistory ? (
+              <>
+                {chatHistorySavedTokens > 0 && (
+                  <Tooltip
+                    triggerClassName="bb-pm-tokens-raw-slot"
+                    content={`Raw uncompressed chat tokens without regex/recap: ${chatHistoryRawTokens.toLocaleString('en-US')}`}
+                  >
+                    <Badge counter size="sm" mono className="bb-pm-tokens-raw">{formatCompactTokens(chatHistoryRawTokens)}</Badge>
+                  </Tooltip>
+                )}
+                <Tooltip
+                  content={
+                    chatHistorySavedTokens > 0
+                      ? `${(node.tokens || 0).toLocaleString('en-US')} active tokens in prompt • ${chatHistoryRawTokens.toLocaleString('en-US')} raw tokens without regex/recap (saved ${chatHistorySavedTokens.toLocaleString('en-US')} tokens / -${chatHistorySavedPct}%)`
+                      : `${node.tokens || 0} estimated tokens`
+                  }
+                >
+                  <Badge counter size="sm" mono variant={chatHistorySavedTokens > 0 ? 'saved' : 'neutral'}
+                    className={`bb-pm-tokens ${
+                      chatHistorySavedTokens > 0 ? 'is-compressed' : ''
+                    }`.trim()}
+                  >
+                    {formatCompactTokens(node.tokens)}
+                  </Badge>
+                </Tooltip>
+                <span className="bb-pm-col-empty" aria-hidden="true" />
+              </>
             ) : (
               <>
-                {!p.marker ? (
-                  <Tooltip content="Duplicate prompt">
-                    <button
-                      type="button"
-                      className="bb-pm-act-btn"
-                      onClick={() => handleDuplicatePrompt(p)}
-                    >
-                      <Icon name="copy" size={15} />
-                    </button>
-                  </Tooltip>
-                ) : (
-                  <span className="bb-pm-col-empty" aria-hidden="true" />
-                )}
+                <div className="bb-pm-token-action-slot">
+                  <div className="bb-pm-token-slot">
+                    <Tooltip content={`${node.tokens || 0} estimated tokens`}>
+                      <Badge counter size="sm" mono className="bb-pm-tokens">
+                        {formatCompactTokens(node.tokens)}
+                      </Badge>
+                    </Tooltip>
+                  </div>
+                  <div className="bb-pm-hover-actions">
+                    {!p.marker && (
+                      <Tooltip content="Duplicate prompt">
+                        <button
+                          type="button"
+                          className="bb-pm-act-btn"
+                          onClick={() => handleDuplicatePrompt(p)}
+                        >
+                          <Icon name="copy" size={14} />
+                        </button>
+                      </Tooltip>
+                    )}
+                    <Tooltip content="Unlink from active prompt order">
+                      <button
+                        type="button"
+                        className="bb-pm-act-btn is-danger"
+                        onClick={() => handleUnlinkPrompt(p)}
+                      >
+                        <Icon name="unlink" size={14} />
+                      </button>
+                    </Tooltip>
+                  </div>
+                </div>
 
-                {!isChatHistory ? (
-                  <Tooltip content="Unlink from active prompt order">
-                    <button
-                      type="button"
-                      className="bb-pm-act-btn is-danger"
-                      onClick={() => handleUnlinkPrompt(p)}
-                    >
-                      <Icon name="unlink" size={15} />
-                    </button>
-                  </Tooltip>
-                ) : (
-                  <span className="bb-pm-col-empty" aria-hidden="true" />
-                )}
+                <span className="bb-pm-switch-cell">
+                  <Switch
+                    bare
+                    size="sm"
+                    checked={Boolean(p.enabled)}
+                    title={p.enabled ? 'Disable prompt' : 'Enable prompt'}
+                    onChange={(val) => handleTogglePromptEnabled(p.identifier, val)}
+                  />
+                </span>
               </>
-            )}
-
-            <Tooltip
-              content={
-                isChatHistory && chatHistorySavedTokens > 0
-                  ? `${(node.tokens || 0).toLocaleString('en-US')} active tokens in prompt • ${chatHistoryRawTokens.toLocaleString('en-US')} raw tokens without regex/recap (saved ${chatHistorySavedTokens.toLocaleString('en-US')} tokens / -${chatHistorySavedPct}%)`
-                  : `${node.tokens || 0} estimated tokens`
-              }
-            >
-              <Badge counter size="sm" mono variant={isChatHistory && chatHistorySavedTokens > 0 ? 'saved' : 'neutral'}
-                className={`bb-pm-tokens ${
-                  isChatHistory && chatHistorySavedTokens > 0 ? 'is-compressed' : ''
-                }`.trim()}
-              >
-                {formatCompactTokens(node.tokens)}
-              </Badge>
-            </Tooltip>
-
-            {!isChatHistory ? (
-              <span className="bb-pm-switch-cell">
-                <Switch
-                  bare
-                  size="sm"
-                  checked={Boolean(p.enabled)}
-                  title={p.enabled ? 'Disable prompt' : 'Enable prompt'}
-                  onChange={(val) => handleTogglePromptEnabled(p.identifier, val)}
-                />
-              </span>
-            ) : (
-              <span className="bb-pm-col-empty" aria-hidden="true" />
             )}
           </div>
         </div>
@@ -1100,7 +1138,7 @@ export function PromptManager({
       </React.Fragment>
     );
   };
-  const renderGroupNode = (node, scopeId, idx) => {
+  const renderGroupNode = (node, scopeId, idx, virtualChildren, headerRef) => {
     const isFilterActive = Boolean(searchQuery.trim()) || filterMode !== 'all';
     const isCollapsed = collapsedGroupIds.has(node.groupId) && !isFilterActive;
     const isSource =
@@ -1129,25 +1167,6 @@ export function PromptManager({
         : null;
 
     const groupTag = sanitizeXmlTagName(node.xmlTag || node.groupName);
-    const queryLower = searchQuery.trim().toLowerCase();
-    const groupMatchesSearch =
-      Boolean(queryLower) &&
-      filterMode === 'all' &&
-      groupTag.includes(queryLower.replace(/^<+|\/?>+$/g, ''));
-
-    const visibleChildren =
-      isFilterActive && !groupMatchesSearch
-        ? (node.children || []).filter((ch) =>
-            ch.type === 'group'
-              ? sanitizeXmlTagName(ch.xmlTag || ch.groupName).includes(
-                  queryLower.replace(/^<+|\/?>+$/g, ''),
-                ) ||
-                (ch.children || []).some((sub) => sub.type === 'prompt' && matchesFilter(sub.prompt))
-              : matchesFilter(ch.prompt),
-          )
-        : node.children || [];
-
-    if (isFilterActive && !groupMatchesSearch && visibleChildren.length === 0) return null;
 
     return (
       <div
@@ -1170,6 +1189,7 @@ export function PromptManager({
           }`.trim()}
         >
           <div
+            ref={headerRef}
             className="bb-pm-group-header"
             onPointerDown={(e) => handleStartPointerDrag(e, { scopeId, index: idx, node })}
             onClick={() => {
@@ -1220,7 +1240,7 @@ export function PromptManager({
                 {node.bb_icon ? (
                   <span className="bb-pm-emoji">{node.bb_icon}</span>
                 ) : (
-                  <Icon name="folder" size={15} className="bb-pm-accent-icon" />
+                  <Icon name="folder" size={14} className="bb-pm-accent-icon" />
                 )}
               </span>
               <Tooltip
@@ -1257,19 +1277,24 @@ export function PromptManager({
               data-pm-nodrag="1"
               onClick={(e) => e.stopPropagation()}
             >
-              <span className="bb-pm-col-empty" aria-hidden="true" />
-              <Tooltip content="Ungroup folder (keeps child prompts in place)">
-                <button
-                  type="button"
-                  className="bb-pm-act-btn is-danger"
-                  onClick={() => handleUngroupFolder(node)}
-                >
-                  <Icon name="unlink" size={15} />
-                </button>
-              </Tooltip>
-              <Tooltip content={`${node.tokens || 0} active group tokens`}>
-                <Badge counter size="sm" mono className="bb-pm-tokens">{formatCompactTokens(node.tokens)}</Badge>
-              </Tooltip>
+              <div className="bb-pm-token-action-slot">
+                <div className="bb-pm-token-slot">
+                  <Tooltip content={`${node.tokens || 0} active group tokens`}>
+                    <Badge counter size="sm" mono className="bb-pm-tokens">{formatCompactTokens(node.tokens)}</Badge>
+                  </Tooltip>
+                </div>
+                <div className="bb-pm-hover-actions">
+                  <Tooltip content="Ungroup folder (keeps child prompts in place)">
+                    <button
+                      type="button"
+                      className="bb-pm-act-btn is-danger"
+                      onClick={() => handleUngroupFolder(node)}
+                    >
+                      <Icon name="unlink" size={14} />
+                    </button>
+                  </Tooltip>
+                </div>
+              </div>
               <span className="bb-pm-switch-cell">
                 <Switch
                   bare
@@ -1300,16 +1325,12 @@ export function PromptManager({
                 />
               )}
 
-              {visibleChildren.length === 0 ? (
+              {!node.children?.length ? (
                 <div className="bb-pm-group-empty">
                   Empty XML group &lt;{groupTag}&gt; — drag prompts here
                 </div>
               ) : (
-                visibleChildren.map((child, chIdx) =>
-                  child.type === 'group'
-                    ? renderGroupNode(child, node.groupId, chIdx)
-                    : renderPromptRow(child, node.groupId, chIdx),
-                )
+                virtualChildren
               )}
             </div>
           )}
@@ -1418,6 +1439,7 @@ export function PromptManager({
 
       <BookmarkRibbons
         variant="secondary"
+        className="bb-pm-filter-tabs"
         ariaLabel="Filter prompts"
         activeId={filterMode}
         onChange={setFilterMode}
@@ -1430,7 +1452,13 @@ export function PromptManager({
           { id: 'assistant', label: 'Assistant' },
         ]}
       />
-      <div ref={rootListRef} className="bb-pm-list bb-sortable-tree-list">
+      <div className="bb-pm-list bb-sortable-tree-list">
+        <VirtualTree nodes={virtualNodes} listRef={rootListRef} metricsRef={virtualMetricsRef}
+          layoutOptions={PROMPT_TREE_LAYOUT} resetKey={`${searchQuery}:${filterMode}`} resetScroll={false}
+          pinnedKeys={pinnedPromptKeys}
+          slotProps={(item) => ({ 'data-pm-slot': item.index })}
+          renderItem={(item) => renderPromptRow(item.node, item.scopeId, item.index, true)}
+          renderGroup={(item, children, headerRef) => renderGroupNode(item.node, item.scopeId, item.index, children, headerRef)}>
         {rootDropIndicator && (
           <div
             className="bb-pm-drop-indicator bb-sortable-tree-drop-indicator"
@@ -1441,19 +1469,7 @@ export function PromptManager({
           />
         )}
 
-        {promptTree.map((node, idx) => {
-          if (node.type === 'group') {
-            return renderGroupNode(node, 'root', idx);
-          }
-          if (
-            isFilterActive &&
-            node.prompt?.identifier !== 'chatHistory' &&
-            !matchesFilter(node.prompt)
-          ) {
-            return null;
-          }
-          return renderPromptRow(node, 'root', idx);
-        })}
+        </VirtualTree>
 
         {renderExtensionInjectFolder('after_all', 'App & Plugin Injects', tailExtensionInjects)}
 
@@ -1538,8 +1554,6 @@ export function PromptManager({
                 data-pm-nodrag="1"
                 onClick={(e) => e.stopPropagation()}
               >
-                <span className="bb-pm-col-empty" aria-hidden="true" />
-                <span className="bb-pm-col-empty" aria-hidden="true" />
                 <Tooltip content={`${prefillEntry.tokens || 0} estimated prefill tokens`}>
                   <Badge counter size="sm" mono className="bb-pm-tokens">{formatCompactTokens(prefillEntry.tokens)}</Badge>
                 </Tooltip>

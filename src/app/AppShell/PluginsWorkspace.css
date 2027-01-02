@@ -2,6 +2,7 @@
 .bb-plugins-workspace .bb-plugin-manager-modal { width: 100%; max-width: var(--bb-category-content-width); margin-inline: auto; }
 .bb-plugins-workspace .bb-section-heading { font-family: var(--bb-font-body); }
 .bb-plugins-workspace .bb-tome-plugins-stack { gap: var(--bb-category-section-gap); }
+.bb-plugins-tome-shell:has(.bb-rx-sheet) { display: flex; flex-direction: column; flex: 1 0 auto; min-height: 100%; }
 @media (max-width: 767px) {
   .bb-plugins-workspace__sidebar { flex-direction: row; flex-wrap: wrap; gap: var(--bb-category-items-gap); }
   .bb-plugins-workspace__sidebar > .bb-category-workspace__title { width: 100%; }

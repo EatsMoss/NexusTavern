@@ -56,7 +56,7 @@
 .bb-chat-pop__lorebooks {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   padding: 10px 14px 12px;
   min-width: 0;
 }

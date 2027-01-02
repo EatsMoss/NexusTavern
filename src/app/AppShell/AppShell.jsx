@@ -511,6 +511,8 @@ export function AppShell({
 
   const worldsWs = useWorldsWorkspace({
     onSyncAvailableWorlds: characterWs.setWorlds,
+    ensureSessionPromise: boot.ensureSessionPromise,
+    queueSessionPatch: boot.queueSessionPatch,
     runWithWorkspaceUnsavedGuard,
     pushToast: ({ message, tone = 'info' }) => pushToast({ variant: tone, message }),
   });

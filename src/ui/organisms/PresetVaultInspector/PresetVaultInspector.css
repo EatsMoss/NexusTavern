@@ -81,8 +81,35 @@
   display: none;
 }
 
+.bb-preset-sticky-sentinel {
+  height: 1px;
+  margin-bottom: -1px;
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
 .bb-preset-header-bar {
   padding: 2px 0 2px;
+}
+
+.bb-preset-sticky-bar {
+  position: sticky;
+  top: 8px;
+  z-index: 14;
+  border-radius: var(--md-sys-shape-corner-md, 14px);
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, padding 180ms ease;
+}
+
+.bb-preset-sticky-bar.is-stuck {
+  padding: 6px 8px;
+  background: color-mix(in srgb, var(--bb-sheet-header-bg, var(--md-sys-color-surface-container-high)) 94%, transparent);
+  border-color: var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  box-shadow: var(--md-sys-elevation-3);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .bb-preset-action-group {
