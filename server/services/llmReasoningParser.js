@@ -1,20 +1,41 @@
+export function normalizeCustomThinkingTags(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const open = String(raw.open || '').trim();
+  const close = String(raw.close || '').trim();
+  if (!open || !close) return null;
+  return { open, close };
+}
+
 /**
  * Streaming state machine that separates inline `<think>...</think>`,
- * `<thinking>...</thinking>`, `<reasoning>...</reasoning>`, or
- * `<Thinking_Block>...</Thinking_Block>` blocks at the
- * start of an LLM response into `onReasoning(delta)` vs `onText(delta)`
+ * `<thinking>...</thinking>`, `<reasoning>...</reasoning>`,
+ * `<Thinking_Block>...</Thinking_Block>`, `<thought>...</thought>`,
+ * `[THINK]...[/THINK]` (Magistral), `<|thought|>...<|/thought|>` (Gemma 4),
+ * `<|begin_of_thought|>...<|end_of_thought|>`, or user-configured custom tags
+ * at the start of an LLM response into `onReasoning(delta)` vs `onText(delta)`
  * without losing partial tag chunks across network boundaries.
  */
-export function createInlineThinkSplitter({ onReasoning, onText }) {
+export function createInlineThinkSplitter({ onReasoning, onText, customTags = [] }) {
   let state = 'init'; // 'init' | 'in_think' | 'body'
   let buffer = '';
   let activeCloseTag = '</think>';
+  let trimNextBodyNewline = false;
+
+  const extraTags = (Array.isArray(customTags) ? customTags : [customTags])
+    .map(normalizeCustomThinkingTags)
+    .filter(Boolean)
+    .map((t) => ({ open: t.open.toLowerCase(), close: t.close.toLowerCase() }));
 
   const OPEN_TAGS = [
+    ...extraTags,
     { open: '<think>', close: '</think>' },
     { open: '<thinking>', close: '</thinking>' },
     { open: '<reasoning>', close: '</reasoning>' },
     { open: '<thinking_block>', close: '</thinking_block>' },
+    { open: '<thought>', close: '</thought>' },
+    { open: '[think]', close: '[/think]' },
+    { open: '<|thought|>', close: '<|/thought|>' },
+    { open: '<|begin_of_thought|>', close: '<|end_of_thought|>' },
   ];
 
   const flushInitAsBody = () => {
@@ -30,6 +51,14 @@ export function createInlineThinkSplitter({ onReasoning, onText }) {
     push(chunk) {
       if (!chunk) return;
       if (state === 'body') {
+        if (trimNextBodyNewline) {
+          const stripped = chunk.replace(/^\r?\n/, '');
+          if (stripped !== chunk || stripped.length > 0) {
+            trimNextBodyNewline = false;
+          }
+          if (stripped) onText(stripped);
+          return;
+        }
         onText(chunk);
         return;
       }
@@ -69,9 +98,11 @@ export function createInlineThinkSplitter({ onReasoning, onText }) {
         if (closeIdx !== -1) {
           const thoughtPart = buffer.slice(0, closeIdx);
           if (thoughtPart) onReasoning(thoughtPart);
-          const rest = buffer.slice(closeIdx + activeCloseTag.length).replace(/^\s*\r?\n/, '');
+          const rawRest = buffer.slice(closeIdx + activeCloseTag.length);
+          const rest = rawRest.replace(/^\s*\r?\n/, '');
           buffer = '';
           state = 'body';
+          trimNextBodyNewline = rawRest.length === 0;
           if (rest) onText(rest);
           return;
         }
@@ -105,7 +136,9 @@ export function createInlineThinkSplitter({ onReasoning, onText }) {
 export function isSyntheticThinkPrefill(msg) {
   if (!msg || msg.role !== 'assistant' || msg.source === 'chatHistory') return false;
   const stripped = String(msg.content ?? '')
-    .replace(/<\/?(?:think|thinking|reasoning|thinking_block)[^>]*>/gi, '')
+    .replace(/<\/?(?:think|thinking|reasoning|thinking_block|thought)[^>]*>/gi, '')
+    .replace(/\[\/?think\]/gi, '')
+    .replace(/<\|\/?(?:thought|begin_of_thought|end_of_thought)\|>/gi, '')
     .replace(/[\s\u2800]+/g, '');
   return stripped.length === 0;
 }

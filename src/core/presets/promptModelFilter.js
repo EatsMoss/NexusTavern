@@ -28,10 +28,10 @@ export const MODEL_FAMILY_CATALOG = Object.freeze([
     id: 'mistral',
     label: 'Mistral',
     icon: 'mistralai',
-    keywords: ['mistral', 'mixtral', 'pixtral', 'codestral', 'ministral'],
+    keywords: ['mistral', 'mixtral', 'pixtral', 'codestral', 'ministral', 'magistral', 'devstral'],
   },
   { id: 'llama', label: 'Llama', icon: 'llamacpp', keywords: ['llama'] },
-  { id: 'qwen', label: 'Qwen', icon: 'generic', keywords: ['qwen', 'qwq'] },
+  { id: 'qwen', label: 'Qwen', icon: 'qwen', keywords: ['qwen', 'qwq'] },
   { id: 'moonshot', label: 'Kimi / Moonshot', icon: 'moonshot', keywords: ['kimi', 'moonshot'] },
   {
     id: 'glm',
@@ -39,6 +39,8 @@ export const MODEL_FAMILY_CATALOG = Object.freeze([
     icon: 'zai',
     keywords: ['glm', 'chatglm', 'zhipu', 'z-ai/', 'zai/'],
   },
+  { id: 'phi', label: 'Phi (Microsoft)', icon: 'generic', keywords: ['phi-3', 'phi-4', 'phi3', 'phi4'] },
+  { id: 'minimax', label: 'MiniMax', icon: 'minimax', keywords: ['minimax'] },
   { id: 'cohere', label: 'Cohere', icon: 'cohere', keywords: ['command', 'cohere', 'aya-'] },
   {
     id: 'perplexity',
@@ -158,7 +160,9 @@ export function resolveCanonicalModelFamily(
       cleanModel.includes('mixtral') ||
       cleanModel.includes('pixtral') ||
       cleanModel.includes('codestral') ||
-      cleanModel.includes('ministral')
+      cleanModel.includes('ministral') ||
+      cleanModel.includes('magistral') ||
+      cleanModel.includes('devstral')
     ) {
       return 'mistral';
     }
@@ -174,6 +178,8 @@ export function resolveCanonicalModelFamily(
     ) {
       return 'glm';
     }
+    if (/(?:^|\/|-)phi[-_]?[34]/i.test(cleanModel)) return 'phi';
+    if (cleanModel.includes('minimax')) return 'minimax';
     if (
       cleanModel.includes('command') ||
       cleanModel.includes('cohere') ||

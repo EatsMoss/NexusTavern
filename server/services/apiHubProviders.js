@@ -274,6 +274,69 @@ export const DEFAULT_RP_PROXY_ROUTES = [
 
 export const RP_ROUTE_BY_ID = new Map(DEFAULT_RP_PROXY_ROUTES.map((r) => [r.id, r]));
 
+export const LOCAL_LLM_PRESETS = [
+  {
+    id: 'ollama',
+    name: 'Ollama',
+    baseUrl: 'http://localhost:11434/v1',
+    defaultPort: 11434,
+    iconKey: 'ollama',
+    keyPlaceholder: 'Optional API key',
+    requiresApiKey: false,
+    meta: ':11434',
+  },
+  {
+    id: 'lmstudio',
+    name: 'LM Studio',
+    baseUrl: 'http://localhost:1234/v1',
+    defaultPort: 1234,
+    iconKey: 'llamacpp',
+    keyPlaceholder: 'Optional API key',
+    requiresApiKey: false,
+    meta: ':1234',
+  },
+  {
+    id: 'llamacpp',
+    name: 'llama.cpp',
+    baseUrl: 'http://localhost:8080/v1',
+    defaultPort: 8080,
+    iconKey: 'llamacpp',
+    keyPlaceholder: 'Optional API key',
+    requiresApiKey: false,
+    meta: ':8080',
+  },
+  {
+    id: 'vllm',
+    name: 'vLLM',
+    baseUrl: 'http://localhost:8000/v1',
+    defaultPort: 8000,
+    iconKey: 'vllm',
+    keyPlaceholder: 'Optional API key',
+    requiresApiKey: false,
+    meta: ':8000',
+  },
+  {
+    id: 'koboldcpp',
+    name: 'KoboldCpp',
+    baseUrl: 'http://localhost:5001/v1',
+    defaultPort: 5001,
+    iconKey: 'koboldcpp',
+    keyPlaceholder: 'Optional API key',
+    requiresApiKey: false,
+    meta: ':5001',
+  },
+  {
+    id: 'tabby',
+    name: 'TabbyAPI',
+    baseUrl: 'http://localhost:5000/v1',
+    defaultPort: 5000,
+    iconKey: 'tabby',
+    keyPlaceholder: 'Optional API key',
+    requiresApiKey: false,
+    meta: ':5000',
+  },
+];
+
 export const OAI_COMPATIBLE_PRESETS = [
   {
     id: 'openrouter',
@@ -313,19 +376,53 @@ export const OAI_COMPATIBLE_PRESETS = [
     keyPlaceholder: 'ek-...',
     requiresApiKey: true,
   },
-  {
-    id: 'local_ollama',
-    name: 'Local (Ollama / vLLM)',
-    baseUrl: 'http://localhost:11434/v1',
-    keyPlaceholder: 'Optional for local server',
-    requiresApiKey: false,
-  },
 ];
 
 export const OFFICIAL_API_PROVIDERS = [
   {
+    id: 'openai',
+    name: 'OpenAI',
+    iconKey: 'openai',
+    meta: 'GPT / o3 / o4',
+    stSource: 'openai',
+    stModelField: 'openai_model',
+    secretKey: 'api_key_openai',
+    keyPlaceholder: 'sk-proj-...',
+    defaultBaseUrl: 'https://api.openai.com/v1',
+    protocol: 'openai',
+    requiresApiKey: true,
+    suggestedModels: [
+      { id: 'gpt-5', name: 'GPT-5', contextLength: 400000, reasoning: true },
+      { id: 'gpt-4.1', name: 'GPT-4.1', contextLength: 1047576, reasoning: false },
+      { id: 'gpt-4.1-mini', name: 'GPT-4.1 Mini', contextLength: 1047576, reasoning: false },
+      { id: 'o4-mini', name: 'o4-mini', contextLength: 200000, reasoning: true },
+      { id: 'o3', name: 'o3', contextLength: 200000, reasoning: true },
+    ],
+  },
+  {
+    id: 'claude',
+    name: 'Anthropic Claude',
+    iconKey: 'claude',
+    meta: 'Claude',
+    stSource: 'claude',
+    stModelField: 'claude_model',
+    secretKey: 'api_key_claude',
+    keyPlaceholder: 'sk-ant-...',
+    defaultBaseUrl: 'https://api.anthropic.com/v1',
+    protocol: 'anthropic',
+    requiresApiKey: true,
+    suggestedModels: [
+      { id: 'claude-sonnet-4-5-20250929', name: 'Claude Sonnet 4.5', contextLength: 200000, reasoning: true },
+      { id: 'claude-opus-4-5-20251101', name: 'Claude Opus 4.5', contextLength: 200000, reasoning: true },
+      { id: 'claude-sonnet-4-20250514', name: 'Claude Sonnet 4', contextLength: 200000, reasoning: true },
+      { id: 'claude-haiku-4-5-20251001', name: 'Claude Haiku 4.5', contextLength: 200000, reasoning: true },
+    ],
+  },
+  {
     id: 'makersuite',
-    name: 'Google AI Studio (Gemini)',
+    name: 'Google AI Studio',
+    iconKey: 'makersuite',
+    meta: 'Gemini',
     stSource: 'makersuite',
     stModelField: 'google_model',
     secretKey: 'api_key_makersuite',
@@ -336,29 +433,14 @@ export const OFFICIAL_API_PROVIDERS = [
     suggestedModels: [
       { id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro', contextLength: 1048576, reasoning: true },
       { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', contextLength: 1048576, reasoning: true },
-      { id: 'gemini-2.0-flash', name: 'Gemini 2.0 Flash', contextLength: 1048576, reasoning: false },
-    ],
-  },
-  {
-    id: 'claude',
-    name: 'Anthropic Claude',
-    stSource: 'claude',
-    stModelField: 'claude_model',
-    secretKey: 'api_key_claude',
-    keyPlaceholder: 'sk-ant-...',
-    defaultBaseUrl: 'https://api.anthropic.com/v1',
-    protocol: 'anthropic',
-    requiresApiKey: true,
-    suggestedModels: [
-      { id: 'claude-sonnet-4-20250514', name: 'Claude Sonnet 4', contextLength: 200000, reasoning: true },
-      { id: 'claude-opus-4-20250514', name: 'Claude Opus 4', contextLength: 200000, reasoning: true },
-      { id: 'claude-3-7-sonnet-20250219', name: 'Claude 3.7 Sonnet', contextLength: 200000, reasoning: true },
-      { id: 'claude-3-5-sonnet-20241022', name: 'Claude 3.5 Sonnet', contextLength: 200000, reasoning: false },
+      { id: 'gemini-2.5-flash-lite', name: 'Gemini 2.5 Flash-Lite', contextLength: 1048576, reasoning: true },
     ],
   },
   {
     id: 'deepseek',
-    name: 'DeepSeek Official',
+    name: 'DeepSeek',
+    iconKey: 'deepseek',
+    meta: 'V3 / R1',
     stSource: 'deepseek',
     stModelField: 'deepseek_model',
     secretKey: 'api_key_deepseek',
@@ -367,30 +449,15 @@ export const OFFICIAL_API_PROVIDERS = [
     protocol: 'openai',
     requiresApiKey: true,
     suggestedModels: [
-      { id: 'deepseek-reasoner', name: 'DeepSeek R1', contextLength: 65536, reasoning: true },
-      { id: 'deepseek-chat', name: 'DeepSeek V3', contextLength: 65536, reasoning: false },
-    ],
-  },
-  {
-    id: 'openai',
-    name: 'OpenAI Official',
-    stSource: 'openai',
-    stModelField: 'openai_model',
-    secretKey: 'api_key_openai',
-    keyPlaceholder: 'sk-...',
-    defaultBaseUrl: 'https://api.openai.com/v1',
-    protocol: 'openai',
-    requiresApiKey: true,
-    suggestedModels: [
-      { id: 'gpt-4.1', name: 'GPT-4.1', contextLength: 1047576, reasoning: false },
-      { id: 'gpt-4.1-mini', name: 'GPT-4.1 Mini', contextLength: 1047576, reasoning: false },
-      { id: 'gpt-4o', name: 'GPT-4o', contextLength: 128000, reasoning: false },
-      { id: 'o3-mini', name: 'o3-mini', contextLength: 200000, reasoning: true },
+      { id: 'deepseek-chat', name: 'DeepSeek V3', contextLength: 131072, reasoning: false },
+      { id: 'deepseek-reasoner', name: 'DeepSeek R1', contextLength: 131072, reasoning: true },
     ],
   },
   {
     id: 'xai',
     name: 'xAI (Grok)',
+    iconKey: 'xai',
+    meta: 'Grok',
     stSource: 'xai',
     stModelField: 'xai_model',
     secretKey: 'api_key_xai',
@@ -399,13 +466,30 @@ export const OFFICIAL_API_PROVIDERS = [
     protocol: 'openai',
     requiresApiKey: true,
     suggestedModels: [
-      { id: 'grok-3-beta', name: 'Grok 3', contextLength: 131072, reasoning: false },
-      { id: 'grok-3-mini-beta', name: 'Grok 3 Mini', contextLength: 131072, reasoning: true },
+      { id: 'grok-4', name: 'Grok 4', contextLength: 256000, reasoning: true },
+      { id: 'grok-3', name: 'Grok 3', contextLength: 131072, reasoning: false },
+      { id: 'grok-3-mini', name: 'Grok 3 Mini', contextLength: 131072, reasoning: true },
     ],
+  },
+  {
+    id: 'openrouter',
+    name: 'OpenRouter',
+    iconKey: 'openrouter',
+    meta: 'Multi-model',
+    stSource: 'openrouter',
+    stModelField: 'openrouter_model',
+    secretKey: 'api_key_openrouter',
+    keyPlaceholder: 'sk-or-v1-...',
+    defaultBaseUrl: 'https://openrouter.ai/api/v1',
+    protocol: 'openai',
+    requiresApiKey: true,
+    suggestedModels: [],
   },
   {
     id: 'mistralai',
     name: 'Mistral AI',
+    iconKey: 'mistralai',
+    meta: 'Mistral / Magistral',
     stSource: 'mistralai',
     stModelField: 'mistralai_model',
     secretKey: 'api_key_mistralai',
@@ -415,11 +499,14 @@ export const OFFICIAL_API_PROVIDERS = [
     requiresApiKey: true,
     suggestedModels: [
       { id: 'mistral-large-latest', name: 'Mistral Large', contextLength: 131072, reasoning: false },
+      { id: 'magistral-medium-latest', name: 'Magistral Medium', contextLength: 131072, reasoning: true },
     ],
   },
   {
     id: 'groq',
-    name: 'Groq Cloud',
+    name: 'Groq',
+    iconKey: 'groq',
+    meta: 'Fast LPU',
     stSource: 'groq',
     stModelField: 'groq_model',
     secretKey: 'api_key_groq',
@@ -429,7 +516,105 @@ export const OFFICIAL_API_PROVIDERS = [
     requiresApiKey: true,
     suggestedModels: [
       { id: 'llama-3.3-70b-versatile', name: 'Llama 3.3 70B', contextLength: 131072, reasoning: false },
-      { id: 'deepseek-r1-distill-llama-70b', name: 'DeepSeek R1 70B', contextLength: 131072, reasoning: true },
+      { id: 'qwen/qwen3-32b', name: 'Qwen 3 32B', contextLength: 131072, reasoning: true },
+    ],
+  },
+  {
+    id: 'moonshot',
+    name: 'Moonshot AI (Kimi)',
+    iconKey: 'moonshot',
+    meta: 'Kimi K2',
+    stSource: 'moonshot',
+    stModelField: 'moonshot_model',
+    secretKey: 'api_key_moonshot',
+    keyPlaceholder: 'sk-...',
+    defaultBaseUrl: 'https://api.moonshot.ai/v1',
+    protocol: 'openai',
+    requiresApiKey: true,
+    suggestedModels: [
+      { id: 'kimi-k2-0905-preview', name: 'Kimi K2', contextLength: 262144, reasoning: false },
+      { id: 'kimi-k2-thinking', name: 'Kimi K2 Thinking', contextLength: 262144, reasoning: true },
+    ],
+  },
+  {
+    id: 'zai',
+    name: 'Z.AI (GLM)',
+    iconKey: 'zai',
+    meta: 'GLM-4.5',
+    stSource: 'zai',
+    stModelField: 'zai_model',
+    secretKey: 'api_key_zai',
+    keyPlaceholder: '...',
+    defaultBaseUrl: 'https://api.z.ai/api/paas/v4',
+    protocol: 'openai',
+    requiresApiKey: true,
+    suggestedModels: [
+      { id: 'glm-4.5', name: 'GLM-4.5', contextLength: 131072, reasoning: true },
+      { id: 'glm-4.5-air', name: 'GLM-4.5 Air', contextLength: 131072, reasoning: true },
+    ],
+  },
+  {
+    id: 'togetherai',
+    name: 'Together AI',
+    iconKey: 'togetherai',
+    meta: 'Open weights',
+    stSource: 'custom',
+    stModelField: 'custom_model',
+    secretKey: 'api_key_togetherai',
+    keyPlaceholder: '...',
+    defaultBaseUrl: 'https://api.together.xyz/v1',
+    protocol: 'openai',
+    requiresApiKey: true,
+    suggestedModels: [],
+  },
+  {
+    id: 'fireworks',
+    name: 'Fireworks AI',
+    iconKey: 'fireworks',
+    meta: 'Fast inference',
+    stSource: 'custom',
+    stModelField: 'custom_model',
+    secretKey: 'api_key_fireworks',
+    keyPlaceholder: 'fw_...',
+    defaultBaseUrl: 'https://api.fireworks.ai/inference/v1',
+    protocol: 'openai',
+    requiresApiKey: true,
+    suggestedModels: [],
+  },
+  {
+    id: 'cohere',
+    name: 'Cohere',
+    iconKey: 'cohere',
+    meta: 'Command',
+    stSource: 'cohere',
+    stModelField: 'cohere_model',
+    secretKey: 'api_key_cohere',
+    keyPlaceholder: '...',
+    defaultBaseUrl: 'https://api.cohere.ai/compatibility/v1',
+    protocol: 'openai',
+    requiresApiKey: true,
+    suggestedModels: [
+      { id: 'command-a-03-2025', name: 'Command A', contextLength: 256000, reasoning: false },
+      { id: 'command-a-reasoning-08-2025', name: 'Command A Reasoning', contextLength: 256000, reasoning: true },
+    ],
+  },
+  {
+    id: 'perplexity',
+    name: 'Perplexity',
+    iconKey: 'perplexity',
+    meta: 'Sonar Search',
+    stSource: 'perplexity',
+    stModelField: 'perplexity_model',
+    secretKey: 'api_key_perplexity',
+    keyPlaceholder: 'pplx-...',
+    defaultBaseUrl: 'https://api.perplexity.ai',
+    protocol: 'openai',
+    requiresApiKey: true,
+    supportsModelsEndpoint: false,
+    suggestedModels: [
+      { id: 'sonar-pro', name: 'Sonar Pro', contextLength: 200000, reasoning: false },
+      { id: 'sonar-reasoning-pro', name: 'Sonar Reasoning Pro', contextLength: 128000, reasoning: true },
+      { id: 'sonar', name: 'Sonar', contextLength: 128000, reasoning: false },
     ],
   },
 ];
@@ -620,11 +805,46 @@ export function isCustomEndpointType(type = '') {
   );
 }
 
+export function isLocalHostName(rawHost = '') {
+  const host = String(rawHost || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host) return false;
+  if (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    host === 'host.docker.internal' ||
+    host.endsWith('.local') ||
+    host.endsWith('.lan') ||
+    host.endsWith('.home.arpa')
+  ) {
+    return true;
+  }
+  if (/^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
+  if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
+  if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
+  if (/^172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
+  if (/^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
+  return false;
+}
+
+export function isLocalEndpointUrl(rawUrl = '') {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return false;
+  try {
+    const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
+    const u = new URL(withProto);
+    return isLocalHostName(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export function ensureEndpointProtocol(rawUrl = '') {
   const trimmed = String(rawUrl || '').trim();
   if (!trimmed) return '';
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  if (/^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::\d+)?(?:\/|$)/i.test(trimmed)) {
+  if (isLocalEndpointUrl(trimmed)) {
     return `http://${trimmed}`;
   }
   return `https://${trimmed}`;
@@ -712,10 +932,18 @@ export function deriveConnectionNameFromUrl(rawUrl = '', fallback = 'Proxy') {
   if (matchedPreset) return matchedPreset.name;
 
   try {
-    const withProto = /^https?:\/\//i.test(str) ? str : `https://${str}`;
+    const withProto = ensureEndpointProtocol(str);
     const u = new URL(withProto);
-    if (u.hostname === 'localhost' || u.hostname === '127.0.0.1') {
-      return u.port ? `Local :${u.port}` : 'Local Server';
+    if (isLocalHostName(u.hostname)) {
+      const port = Number(u.port) || 0;
+      const localPreset = port
+        ? LOCAL_LLM_PRESETS.find((p) => p.defaultPort === port)
+        : null;
+      if (localPreset) return localPreset.name;
+      if (u.hostname === 'localhost' || u.hostname === '127.0.0.1' || u.hostname === '::1') {
+        return u.port ? `Local :${u.port}` : 'Local Server';
+      }
+      return u.port ? `${u.hostname}:${u.port}` : u.hostname;
     }
     return u.hostname.replace(/^www\./i, '') || fallback;
   } catch {
@@ -727,19 +955,36 @@ export function inferReasoningFlag(modelId = '') {
   const s = String(modelId || '').toLowerCase();
   return (
     s.includes('reasoner') ||
+    s.includes('reasoning') ||
     s.includes('deepseek-r1') ||
     s.includes('/r1') ||
     s.includes('thinking') ||
     s.includes('qwq') ||
+    /qwen[-_]?(?:[3-9]|\d{2,})/i.test(s) ||
+    /gemma[-_]?(?:[4-9]|\d{2,})/i.test(s) ||
+    s.includes('gpt-oss') ||
+    s.includes('magistral') ||
+    s.includes('glm-z1') ||
+    /glm[-_]?(?:4\.[5-9]|[5-9]|\d{2,})/i.test(s) ||
+    s.includes('minimax-m1') ||
+    s.includes('minimax-m2') ||
+    s.includes('nemotron') ||
+    s.includes('cogito') ||
+    s.includes('exaone-deep') ||
     s.startsWith('o1') ||
     s.startsWith('o3') ||
     s.startsWith('o4') ||
+    s.startsWith('gpt-5') ||
     s.includes('/o1') ||
     s.includes('/o3') ||
+    s.includes('/o4') ||
+    s.includes('/gpt-5') ||
     s.includes('claude-3-7') ||
     s.includes('claude-sonnet-4') ||
     s.includes('claude-opus-4') ||
-    s.includes('gemini-2.5')
+    s.includes('claude-haiku-4') ||
+    s.includes('gemini-2.5') ||
+    s.includes('gemini-3')
   );
 }
 
@@ -763,6 +1008,7 @@ export function inferModelFamily(modelId = '', routeId = '') {
     /^o[134](?:[-/]|$)/.test(s) ||
     s.includes('/o1') ||
     s.includes('/o3') ||
+    s.includes('/o4') ||
     r === 'openai' ||
     r.includes('/openai')
   ) {
@@ -771,6 +1017,10 @@ export function inferModelFamily(modelId = '', routeId = '') {
   if (s.includes('grok') || r === 'xai') return 'grok';
   if (
     s.includes('mistral') ||
+    s.includes('mixtral') ||
+    s.includes('ministral') ||
+    s.includes('magistral') ||
+    s.includes('devstral') ||
     s.includes('pixtral') ||
     s.includes('codestral') ||
     r.includes('mistral')
@@ -779,6 +1029,12 @@ export function inferModelFamily(modelId = '', routeId = '') {
   }
   if (s.includes('llama')) return 'llama';
   if (s.includes('qwen') || s.includes('qwq') || r.includes('qwen')) return 'qwen';
+  if (s.includes('glm') || s.includes('chatglm') || s.includes('zhipu') || r === 'glm' || r === 'zai') {
+    return 'glm';
+  }
+  if (s.includes('kimi') || s.includes('moonshot') || r === 'moonshot') return 'moonshot';
+  if (/(?:^|\/|-)phi[-_]?[34]/i.test(s)) return 'phi';
+  if (s.includes('minimax')) return 'minimax';
   return 'other';
 }
 

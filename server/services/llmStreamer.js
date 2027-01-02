@@ -132,6 +132,7 @@ async function executeTargetStream({
     protocol: target.protocol,
     routeId: target.routeId,
     connectionType: target.connectionType,
+    capabilityMode: target.capabilityMode,
   });
   const isCont = normalizedMode === 'continue';
 
@@ -664,9 +665,11 @@ async function executeTargetStream({
     }
   };
 
+  const customThinkingTagList = target.customThinkingTags ? [target.customThinkingTags] : [];
   let inlineSplitter = createInlineThinkSplitter({
     onReasoning: emitReasoning,
     onText: emitText,
+    customTags: customThinkingTagList,
   });
 
   let tokenUsage = null;
@@ -722,7 +725,11 @@ async function executeTargetStream({
         requestTurn: async (options) => {
           if (first) { first = false; return firstTurn; }
           inlineSplitter.finish();
-          inlineSplitter = createInlineThinkSplitter({ onReasoning: emitReasoning, onText: emitText });
+          inlineSplitter = createInlineThinkSplitter({
+            onReasoning: emitReasoning,
+            onText: emitText,
+            customTags: customThinkingTagList,
+          });
           // Preserve non-enumerable provider transport settings across tool conversation clones.
           for (const key of ['_upstreamStream', '_cacheBreakpointsCount']) {
             if (Object.hasOwn(payload, key)) Object.defineProperty(options.payload, key, { value: payload[key], configurable: true });

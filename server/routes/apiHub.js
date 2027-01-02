@@ -20,7 +20,7 @@ import {
   updateHubModelGroup,
   deleteHubModelGroup,
 } from '../services/apiHubStore.js';
-import { testAndFetchProviderModels } from '../services/modelFetcher.js';
+import { testAndFetchProviderModels, scanLocalLlmServers } from '../services/modelFetcher.js';
 import { prepareChatPrompt } from '../services/promptPreparation.js';
 import { streamChatGeneration } from '../services/llmStreamer.js';
 import { settleGenerationReview } from '../services/generationReview.js';
@@ -46,6 +46,20 @@ apiHubRouter.get('/state', (_req, res) => {
     res.json({ ok: true, ...state });
   } catch (err) {
     if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
+  }
+});
+
+/**
+ * GET /api/hub/local/scan
+ * Fast parallel localhost probe for modern local LLM servers (Ollama, LM Studio, llama.cpp, vLLM, KoboldCpp, TabbyAPI).
+ */
+apiHubRouter.get('/local/scan', async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const servers = await scanLocalLlmServers();
+    res.json({ ok: true, servers });
+  } catch (err) {
     respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
