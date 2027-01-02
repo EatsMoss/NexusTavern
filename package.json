@@ -4,20 +4,29 @@
   "private": true,
   "type": "module",
   "description": "NexusTavern RP AI Frontend & Clean Server Core (100% SillyTavern Data Compatible)",
+  "engines": {
+    "node": "^24.24.0"
+  },
   "scripts": {
-    "dev": "concurrently -k -n SERVER,CLIENT -c yellow,cyan \"node --watch-path=server server/index.js\" \"vite\"",
-    "dev:tunnel": "concurrently -k -n SERVER,CLIENT,BUILD -c yellow,cyan,green \"node --watch-path=server server/index.js\" \"vite\" \"vite build --watch\"",
-    "dev:server": "node --watch-path=server server/index.js",
+    "dev": "concurrently -k -n SERVER,CLIENT -c yellow,cyan \"node tools/dev-server.js\" \"vite\"",
+    "dev:tunnel": "concurrently -k -n SERVER,CLIENT,BUILD -c yellow,cyan,green \"node tools/dev-server.js\" \"vite\" \"vite build --watch\"",
+    "dev:server": "node tools/dev-server.js",
     "dev:client": "vite",
+    "dev:lan": "concurrently -k -n SERVER,CLIENT -c yellow,cyan \"node tools/dev-server.js\" \"vite --host 0.0.0.0\"",
     "build": "vite build",
     "lint": "eslint .",
+    "icons:sync": "node tools/sync-model-icons.js",
     "test": "node --import ./tests/setupAliases.js --test \"tests/*.test.js\"",
+    "test:browser": "playwright test",
+    "profile:build": "node tools/workspace-benchmark/build.js",
+    "profile:backend": "node --expose-gc tools/workspace-benchmark/backend.js --out test-results/workspace-backend.json",
+    "profile:browser": "node tools/workspace-benchmark/browser.js --out test-results/workspace-browser.json",
     "start": "node server/index.js --open",
-    "preview": "vite preview --host 0.0.0.0 --open http://localhost:4173"
+    "preview": "vite preview --open http://localhost:4173"
   },
   "dependencies": {
     "cors": "^2.8.5",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.0",
     "express": "^5.1.0",
     "liquidjs": "^10.31.2",
     "parse5": "8.1.1",
@@ -29,11 +38,13 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@lobehub/icons-static-svg": "^1.107.0",
+    "@playwright/test": "1.66.1",
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.2",
     "eslint": "^10.15.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.14.0",
-    "vite": "^6.2.0"
+    "vite": "^6.4.6"
   }
 }

@@ -21,10 +21,14 @@ export default defineConfig({
     },
   },
   server: {
-    host: '0.0.0.0',
+    host: '127.0.0.1',
     port: CLIENT_PORT,
     strictPort: true,
-    allowedHosts: true,
+    allowedHosts: [],
+    headers: { 'Referrer-Policy': 'no-referrer' },
+    fs: {
+      deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/data/**'],
+    },
     open: `http://localhost:${CLIENT_PORT}`,
     watch: {
       ignored: ['**/data/**', '**/dist/**'],
@@ -42,10 +46,17 @@ export default defineConfig({
       },
     },
   },
+  preview: {
+    host: '127.0.0.1',
+    allowedHosts: [],
+    headers: { 'Referrer-Policy': 'no-referrer' },
+  },
   build: {
     outDir: 'dist',
     target: 'es2020',
     sourcemap: false,
+    // Local/self-hosted SPA core shell (~1.4 MB raw / ~425 kB gzip) after splitting icons, tabs, sheets & modals.
+    chunkSizeWarningLimit: 1500,
     rollupOptions: {
       treeshake: {
         moduleSideEffects: (id) => id.endsWith('.css'),
@@ -61,31 +72,14 @@ export default defineConfig({
             ) {
               return 'vendor-react';
             }
-            return 'vendor-utils';
+            if (norm.includes('/node_modules/dompurify/')) {
+              return 'vendor-dompurify';
+            }
           }
-          if (norm.includes('/src/ui/atoms/')) {
-            return 'ui-atoms';
+          if (norm.includes('/src/ui/atoms/ModelIcon/icons/') && !norm.includes('/generic.svg')) {
+            return 'model-icons-local';
           }
-          if (norm.includes('/src/ui/molecules/') && !norm.includes('emojiCatalog')) {
-            return 'ui-molecules';
-          }
-          if (
-            (norm.includes('/src/features/characters/CharacterSheet/') &&
-              !norm.includes('IntroEditorSheet') &&
-              !norm.includes('AdvancedDefinitionsPanel')) ||
-            norm.includes('/src/features/characters/CharacterGallery') ||
-            norm.includes('/src/features/characters/CharacterTome') ||
-            norm.includes('/src/features/characters/PinnedSection') ||
-            norm.includes('/src/features/characters/FolderPopover') ||
-            norm.includes('/src/features/characters/MultiSelectPopoverContent') ||
-            norm.includes('/src/features/characters/cardKebabActions') ||
-            norm.includes('/src/features/characters/useCharacterWorkspace')
-          ) {
-            return 'feature-characters';
-          }
-          if (norm.includes('/src/features/chat/')) {
-            return 'feature-chat';
-          }
+          // Keep vendor & fallback icon chunks isolated; let Rollup preserve actual lazy UI/dependency boundaries without circular chunks.
           return undefined;
         },
       },
