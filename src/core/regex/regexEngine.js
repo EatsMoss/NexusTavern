@@ -145,6 +145,7 @@ export function normalizeRegexScript(raw = {}) {
     substituteRegex,
     minDepth: normalizeDepthBound(src.minDepth),
     maxDepth: normalizeDepthBound(src.maxDepth),
+    runOnBackend: Boolean(src.runOnBackend),
   };
 }
 
@@ -162,6 +163,7 @@ export function createDefaultRegexScript(overrides = {}) {
     substituteRegex: SUBSTITUTE_FIND_REGEX.NONE,
     minDepth: null,
     maxDepth: null,
+    runOnBackend: false,
     ...overrides,
   });
 }
@@ -492,6 +494,88 @@ export function applyRegexPipeline(
     current = runRegexScript(script, current, { charName, userName });
   }
   return current;
+}
+
+/**
+ * Applies a regex pipeline across a batch of messages while respecting per-message
+ * depth (`minDepth` / `maxDepth`), placement, and optional reasoning fields.
+ * If an item omits `depth`, it is derived from its distance to the end of the array
+ * (`messages.length - 1 - index`, matching SillyTavern's depth convention).
+ */
+export function applyRegexBatch(
+  messages = [],
+  scripts = [],
+  {
+    charName = 'Character',
+    userName = 'User',
+    isMarkdown = true,
+    isPrompt = false,
+    isPermanent = false,
+    isStreaming = false,
+    isEdit = false,
+  } = {},
+) {
+  if (!Array.isArray(messages) || messages.length === 0) return [];
+  const normalizedScripts = Array.isArray(scripts)
+    ? scripts.map((s) => normalizeRegexScript(s))
+    : [];
+
+  const total = messages.length;
+  return messages.map((item, idx) => {
+    const entry = item && typeof item === 'object' ? item : { text: String(item ?? '') };
+    const rawDepth = entry.depth;
+    const depth =
+      rawDepth !== null && rawDepth !== undefined && Number.isFinite(Number(rawDepth))
+        ? Math.max(0, Math.floor(Number(rawDepth)))
+        : total - 1 - idx;
+
+    const itemIsUser = Boolean(entry.isUser);
+    const placement =
+      entry.placement !== null &&
+      entry.placement !== undefined &&
+      Number.isInteger(Number(entry.placement))
+        ? Number(entry.placement)
+        : itemIsUser
+          ? REGEX_PLACEMENT.USER_INPUT
+          : REGEX_PLACEMENT.AI_OUTPUT;
+
+    const itemOptions = {
+      isMarkdown: entry.isMarkdown !== undefined ? Boolean(entry.isMarkdown) : isMarkdown,
+      isPrompt: entry.isPrompt !== undefined ? Boolean(entry.isPrompt) : isPrompt,
+      isPermanent: entry.isPermanent !== undefined ? Boolean(entry.isPermanent) : isPermanent,
+      isStreaming: entry.isStreaming !== undefined ? Boolean(entry.isStreaming) : isStreaming,
+      isEdit: entry.isEdit !== undefined ? Boolean(entry.isEdit) : isEdit,
+      depth,
+      charName: entry.charName || charName,
+      userName: entry.userName || userName,
+    };
+
+    const rawText = String(entry.text ?? '');
+    const text =
+      rawText && normalizedScripts.length > 0
+        ? applyRegexPipeline(rawText, normalizedScripts, { ...itemOptions, placement })
+        : rawText;
+
+    const hasReasoning = entry.reasoning !== undefined && entry.reasoning !== null;
+    const rawReasoning = hasReasoning ? String(entry.reasoning) : '';
+    const reasoning =
+      hasReasoning && rawReasoning && normalizedScripts.length > 0
+        ? applyRegexPipeline(rawReasoning, normalizedScripts, {
+            ...itemOptions,
+            placement: REGEX_PLACEMENT.REASONING,
+          })
+        : hasReasoning
+          ? rawReasoning
+          : undefined;
+
+    return {
+      ...(entry.id !== undefined ? { id: entry.id } : {}),
+      depth,
+      text,
+      ...(hasReasoning ? { reasoning } : {}),
+      changed: text !== rawText || (hasReasoning && reasoning !== rawReasoning),
+    };
+  });
 }
 
 export function debugRegexScript(
