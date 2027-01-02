@@ -233,7 +233,7 @@ export function AtomsMoleculesShowcase() {
   const [tileChecked, setTileChecked] = useState(true);
   const [demoRegexPattern, setDemoRegexPattern] = useState('/<status>([\\s\\S]*?)<\\/status>/gi');
   const [demoRecapText, setDemoRecapText] = useState(
-    'Elowen met Aki in the rain-streaked observatory, lowered her lantern, and asked: "Did you bring the cipher_key or only excuses?"',
+    'Elowen met the archivist in the rain-streaked observatory, lowered her lantern, and asked: "Did you bring the cipher_key or only excuses?"',
   );
   const [demoThinkText, setDemoThinkText] = useState('Consider the scene and keep the character voice consistent.');
   const [demoYamlInclude, setDemoYamlInclude] = useState(
@@ -1243,7 +1243,7 @@ export function AtomsMoleculesShowcase() {
             recapText={demoRecapText}
             isCompressed
             defaultOpen
-            tokenContext={{ charName: 'Elowen Vane', userName: 'Aki' }}
+            tokenContext={{ charName: 'Elowen Vane', userName: 'User' }}
             onSaveRecap={(next) => setDemoRecapText(next)}
           />
           <MessageRecapBox

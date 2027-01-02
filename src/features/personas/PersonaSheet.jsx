@@ -718,7 +718,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
             size="sm"
             label="Display Name *"
             value={nameDraft}
-            placeholder="e.g. Aki"
+            placeholder="Enter display name"
             onChange={(e) => setNameDraft(e.target.value)}
           />
         </div>

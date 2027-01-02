@@ -467,7 +467,7 @@ export function OrganismsShowcase() {
           <MessageRecapManager
             config={demoRecapConfig}
             savedChatTokens={4580}
-            tokenContext={{ charName: 'Elowen Vane', userName: 'Aki' }}
+            tokenContext={{ charName: 'Elowen Vane', userName: 'User' }}
             onPatchConfig={(patch) =>
               setDemoRecapConfig((prev) => normalizeRecapConfig({ ...prev, ...patch }))
             }
