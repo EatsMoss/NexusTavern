@@ -197,6 +197,7 @@ export { MergeBranchesModal } from './organisms/MergeBranchesModal/MergeBranches
 export { LegacyBranchBackups } from './organisms/LegacyBranchBackups/LegacyBranchBackups.jsx';
 export { DeadEndCleanupModal } from './organisms/DeadEndCleanupModal/DeadEndCleanupModal.jsx';
 export { ChatRenameModal } from './organisms/ChatRenameModal/ChatRenameModal.jsx';
+export { LoreContextModal } from './organisms/LoreContextModal/LoreContextModal.jsx';
 export {
   SplashScreen,
   APP_VERSION,

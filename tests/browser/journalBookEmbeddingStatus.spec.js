@@ -119,3 +119,35 @@ test('disabled and cooldown statuses prevent provider starts and show guidance',
   await expect(status.getByRole('button', { name: 'Index lorebook' })).toBeDisabled();
   expect(posts).toBe(0);
 });
+
+test('idle status failures and zero-batch cache hits do not emit spurious toasts', async ({ page }) => {
+  let calls = 0;
+  await page.route('**/api/worlds/retrieval-status', (route) => {
+    calls += 1;
+    if (calls <= 4) return route.fulfill({ status: 500, json: { error: 'dev server restarting' } });
+    return route.fulfill({ json: {
+      ok: true, state: 'ready',
+      books: [{ name: 'Cached book', state: 'ready', runId: 'cache-hit', startedAt: Date.now(),
+        indexedChunks: 10, totalChunks: 10, indexedBatches: 0, totalBatches: 0 }],
+    } });
+  });
+  await page.goto('/?fixture=journal-retrieval');
+  await expect.poll(() => calls, { timeout: 7000 }).toBeGreaterThanOrEqual(6);
+  await expect(page.locator('.bb-toast')).toHaveCount(0);
+});
+
+test('persistent status failures while indexing is active emit unavailable toast after threshold', async ({ page }) => {
+  let calls = 0;
+  await page.route('**/api/worlds/retrieval-status', (route) => {
+    calls += 1;
+    if (calls === 1) return route.fulfill({ json: {
+      ok: true, state: 'indexing',
+      books: [{ name: 'Synthetic book', state: 'indexing', indexedChunks: 2, totalChunks: 10, totalBatches: 2 }],
+    } });
+    return route.fulfill({ status: 500, json: { error: 'server down' } });
+  });
+  await page.goto('/?fixture=journal-retrieval');
+  await expect.poll(() => calls, { timeout: 7000 }).toBeGreaterThanOrEqual(3);
+  await expect(page.locator('.bb-toast--error')).toHaveCount(0);
+  await expect(page.locator('.bb-toast--error')).toContainText('Embedding status unavailable', { timeout: 5000 });
+});

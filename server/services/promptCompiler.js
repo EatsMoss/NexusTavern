@@ -659,7 +659,11 @@ export function compileChatPrompt(options = {}) {
     return { loreContext, finishLore: (result) => compileChatPrompt({ ...options,
       deferLorePreparation: false, precomputedLoreRetrieval: result }) };
   }
-  const worldInfo = scanWorldInfoForPrompt({ ...loreContext, precomputedLoreRetrieval });
+  const worldInfo = scanWorldInfoForPrompt({
+    ...loreContext,
+    includeContent: true,
+    precomputedLoreRetrieval,
+  });
   macroCtx.outlets = worldInfo.outlets || {};
 
   // Resolve shared Regex rules matching the current character or preset.
@@ -1474,6 +1478,9 @@ export function compileChatPrompt(options = {}) {
         ? {
             count: worldInfo.activatedCount,
             tokens: worldInfo.totalTokens || 0,
+            ...(Number.isFinite(worldInfo.budgetTokens) ? { budgetTokens: worldInfo.budgetTokens } : {}),
+            ...(Number.isFinite(worldInfo.activatedRawTokens) ? { activatedRawTokens: worldInfo.activatedRawTokens } : {}),
+            ...(Number.isFinite(worldInfo.retentionPercent) ? { retentionPercent: worldInfo.retentionPercent } : {}),
             entries: worldInfo.activatedEntries || [],
           }
         : null,

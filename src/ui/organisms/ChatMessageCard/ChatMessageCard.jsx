@@ -1,5 +1,5 @@
 import { PluginButtons } from '../../molecules/PluginButtons/PluginButtons.jsx';
-import { loreMechanismLabel } from '../../../core/lore/retrievalDiagnostics.js';
+import { LoreContextModal, formatLoreTriggerChip } from '../LoreContextModal/LoreContextModal.jsx';
 import React, {
   lazy,
   Suspense,
@@ -156,6 +156,7 @@ function ChatMessageCardInner({
   const [draftText, setDraftText] = useState(stripThinkingBlocks(message?.text));
   const [copied, setCopied] = useState(false);
   const [lightboxIdx, setLightboxIdx] = useState(-1);
+  const [loreModalOpen, setLoreModalOpen] = useState(false);
   const touchStartRef = useRef(null);
   const lastSwipeReleaseXRef = useRef(0);
   const snapBackTimerRef = useRef(null);
@@ -667,34 +668,29 @@ function ChatMessageCardInner({
   ) : null;
 
   const worldInfoTooltipNode = worldInfoInfo ? (
-    <div className="bb-m3-tooltip-detail">
+    <div className="bb-m3-tooltip-detail bb-lore-tooltip">
       <div className="bb-m3-tooltip-detail__head">
         <Icon name="bookAtlas" size={12} />
         <span>
-          Lorebook Context ({worldInfoInfo.count} {worldInfoInfo.count === 1 ? 'entry' : 'entries'}
-          {worldInfoInfo.tokens ? ` · ~${worldInfoInfo.tokens} tok` : ''})
+          Lore · {worldInfoInfo.count}
+          {worldInfoInfo.tokens ? ` · ~${worldInfoInfo.tokens.toLocaleString('en-US')} tok` : ''}
         </span>
       </div>
       {Array.isArray(worldInfoInfo.entries) &&
-        worldInfoInfo.entries.slice(0, 8).map((item, idx) => (
-          <div key={`${item.book}-${item.uid}-${idx}`} className="bb-m3-tooltip-detail__row">
-            <span className="bb-m3-tooltip-detail__label">{item.book || 'Lore'}</span>
-            <span className="bb-m3-tooltip-detail__value">
-              {item.title}
-              {item.matchedKey ? ` (${item.matchedKey})` : item.strategy === 'constant' ? ' (Always)' : ''}
-              {item.mechanism ? ` · ${loreMechanismLabel(item.mechanism)}` : ''}
-              {typeof item.tokens === 'number' && Number.isFinite(item.tokens) ? ` · ~${item.tokens} tok` : ''}
+        worldInfoInfo.entries.slice(0, 5).map((item, idx) => (
+          <div key={`${item.book}-${item.uid}-${idx}`} className="bb-m3-tooltip-detail__row bb-lore-tooltip__row">
+            <span className="bb-lore-tooltip__title">{item.title || 'Untitled'}</span>
+            <span className="bb-lore-tooltip__meta">
+              {formatLoreTriggerChip(item)}
+              {typeof item.tokens === 'number' && Number.isFinite(item.tokens) ? ` · ~${item.tokens}` : ''}
             </span>
           </div>
         ))}
-      {Array.isArray(worldInfoInfo.entries) && worldInfoInfo.entries.length > 8 && (
-        <div className="bb-m3-tooltip-detail__row">
-          <span className="bb-m3-tooltip-detail__label">More</span>
-          <span className="bb-m3-tooltip-detail__value bb-m3-tooltip-detail__value--mono">
-            +{worldInfoInfo.entries.length - 8} more activated
-          </span>
-        </div>
-      )}
+      <div className="bb-lore-tooltip__hint">
+        {Array.isArray(worldInfoInfo.entries) && worldInfoInfo.entries.length > 5
+          ? `+${worldInfoInfo.entries.length - 5} more · Click to inspect full text`
+          : 'Click to inspect full text'}
+      </div>
     </div>
   ) : null;
 
@@ -1156,14 +1152,15 @@ function ChatMessageCardInner({
                 <span className="bb-chat-msg-card__model-group">
                   {worldInfoInfo && (
                     <Tooltip content={worldInfoTooltipNode} rich>
-                      <span
+                      <button
+                        type="button"
                         className="bb-chat-msg-card__lore-badge"
-                        tabIndex={0}
-                        aria-label={`Lorebook entries injected: ${worldInfoInfo.count}`}
+                        aria-label={`Inspect lorebook context (${worldInfoInfo.count} entries)`}
+                        onClick={() => setLoreModalOpen(true)}
                       >
                         <Icon name="bookAtlas" size={12} />
                         <span>{worldInfoInfo.count}</span>
-                      </span>
+                      </button>
                     </Tooltip>
                   )}
                   {fallbackInfo && (
@@ -1796,6 +1793,19 @@ function ChatMessageCardInner({
           activeIndex={lightboxIdx}
           onClose={() => setLightboxIdx(-1)}
           onChangeIndex={setLightboxIdx}
+        />
+      )}
+      {worldInfoInfo && loreModalOpen && (
+        <LoreContextModal
+          open={loreModalOpen}
+          onClose={() => setLoreModalOpen(false)}
+          title={`Lorebook Context · Message #${msgNum}`}
+          subtitle={totalSwipes > 1 ? `Swipe ${currentSwipeIdx + 1}/${totalSwipes} · ${worldInfoInfo.count} ${worldInfoInfo.count === 1 ? 'entry' : 'entries'}` : undefined}
+          entries={worldInfoInfo.entries}
+          totalTokens={worldInfoInfo.tokens}
+          budgetTokens={worldInfoInfo.budgetTokens}
+          activatedRawTokens={worldInfoInfo.activatedRawTokens}
+          retentionPercent={worldInfoInfo.retentionPercent}
         />
       )}
     </article>

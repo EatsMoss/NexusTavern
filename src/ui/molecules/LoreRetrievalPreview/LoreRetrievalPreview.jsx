@@ -32,6 +32,9 @@ export function LoreRetrievalPreview({ activatedEntries = [], skippedEntries = [
         {item.admittedBy && <p>Admitted by: {item.admittedBy}</p>}
         {item.matchedKey && <p>Matched key: {item.matchedKey}</p>}
         {item.wholeEntry !== undefined && <p>{item.wholeEntry ? 'Whole entry' : 'Selected passages'}{item.compressed ? ' · sentence-compressed' : ''}</p>}
+        {typeof item.content === 'string' && item.content.trim().length > 0 && (
+          <pre className="bb-lore-preview__content">{item.content}</pre>
+        )}
         {(item.passages || []).map((passage, n) => <div className="bb-lore-preview__passage" key={passage.passageId || n}>
           <p>Passage {n + 1}{numeric(passage.score) ? ` · score ${Number(passage.score.toFixed(3))}` : ''}{numeric(passage.tokens) ? ` · ~${passage.tokens} tok` : ''}</p>
           {(passage.mechanism || numeric(passage.embeddingScore)) && <p>
@@ -39,7 +42,7 @@ export function LoreRetrievalPreview({ activatedEntries = [], skippedEntries = [
             {numeric(passage.embeddingScore) ? ` · Cosine ${passage.embeddingScore.toFixed(3)}` : ''}
           </p>}
           <div className="bb-lore-preview__counts">{Object.entries(passage.facets || {}).filter(([, value]) => numeric(value)).map(([key, value]) => <span className="bb-lore-preview__facet" key={key}>{key}: {Number(value.toFixed(2))}</span>)}</div>
-          {passage.text ? <pre>{passage.text}</pre> : <p>Passage text is not exposed by scanner diagnostics.</p>}
+          {passage.text && <pre>{passage.text}</pre>}
         </div>)}
       </details>)}
       <details><summary>Skipped by budget ({skippedEntries.length})</summary>

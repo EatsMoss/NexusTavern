@@ -8,6 +8,7 @@ import { DEFAULT_USER_DIR, ensureUserDirectories } from './utils/paths.js';
 import { initializePairingKey } from './utils/auth.js';
 import { ensureCleanLaunchDefaults } from './services/defaultWorkspaceSeeder.js';
 import { migrateLegacyRegexRules } from './services/regexMigration.js';
+import { migrateLoreRetrievalSettings } from './services/loreSettingsMigration.js';
 import { recoverComfyJobs } from './services/comfyJobRecovery.js';
 import { shutdownGenerationSessions } from './services/generationSessionHub.js';
 import { shutdownThumbnailWorkers } from './services/thumbnails.js';
@@ -36,6 +37,7 @@ export async function startServer({ port = Number(process.env.NEXUSTAVERN_SERVER
   initializePairingKey();
   ensureCleanLaunchDefaults();
   await migrateLegacyRegexRules();
+  await migrateLoreRetrievalSettings();
   const lifecycle = createLifecycle({ timeoutMs: shutdownTimeoutMs, onError: (error) => recordConsoleLog({
     category: 'error', level: 'error', scope: 'Shutdown', title: 'Shutdown cleanup failed', details: { error } }) });
   // Let importer/generation finish their current atomic writes before retiring workers.
