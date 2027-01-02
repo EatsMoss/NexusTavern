@@ -1958,7 +1958,7 @@ export function AtomsMoleculesShowcase() {
             <Badge counter variant="saved" size="xs" mono>-4.6k tok</Badge>
             <Badge variant="warning" size="xs">Slow</Badge>
             <Badge counter variant="danger" size="xs" mono>+2 new</Badge>
-            <Badge variant="tonal" mono>0.7.0-beta</Badge>
+            <Badge variant="tonal" mono>0.8.0</Badge>
             <Badge variant="neutral">Neutral Pill</Badge>
             <Badge variant="outlined" icon="tags">Outlined</Badge>
             <Badge variant="danger" icon="trash">Danger</Badge>

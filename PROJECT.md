@@ -43,7 +43,7 @@
 
 ### Текущее состояние H5
 
-- Версия приложения — **0.7.0-beta**: единая `src/core/appVersion.js` для API status и React splash; package/lockfile и ранний HTML badge проверяются тестом. Node.js — **24.24.0+ в 24.x** (`.nvmrc`, `engines`).
+- Версия приложения — **0.8.0**: единая `src/core/appVersion.js` для API status и React splash; package/lockfile и ранний HTML badge проверяются тестом. Node.js — **24.24.0+ в 24.x** (`.nvmrc`, `engines`).
 - Production сборка сохраняет общий React chunk, но не объединяет закрытые UI/feature-модули в стартовые чанки по каталогам. Фактический граф и размеры raw/gzip/Brotli измеряет opt-in `profile:build`; Brotli здесь только offline-сравнение, сервер поддерживает gzip.
 - JSONL reader валидирует и разбирает объекты один раз с физическими номерами строк; cache snapshots остаются detached. Форматы, неизвестные поля, `409`, атомарные записи и единственный владелец кэшей/очередей не меняются.
 - `tools/workspace-benchmark/` — dev-инструменты на собственных synthetic `mkdtemp`; измеряют startup/library/large JSONL, память/event loop и production DOM/ресурсы. Не добавляют постоянных timers/телеметрии. Результаты и границы — [PERFORMANCE.md](./wip_development_plans/PERFORMANCE.md).

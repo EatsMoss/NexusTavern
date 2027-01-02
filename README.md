@@ -3,7 +3,7 @@
 
 # NexusTavern
 
-Application version: **0.7.0-beta**. Supported runtime: **Node.js 24.24.0+ within 24.x**.
+Application version: **0.8.0**. Supported runtime: **Node.js 24.24.0+ within 24.x**.
 
 Windows launchers (`start.bat`, `start-dev.bat`) automatically prefer an installed supported Node.js with its matching npm, checking PATH, nvm-windows, fnm, Volta and standard Windows installation locations. This changes PATH only for the launcher and its child processes; it does not switch your system-wide runtime or download Node.js. For a custom location, set `NEXUSTAVERN_NODE_PATH` to the installation directory or its `node.exe`. If no supported version is found, the launcher warns and falls back to an available Node.js/npm installation.
 
@@ -241,7 +241,7 @@ git clone https://github.com/EatsMoss/NexusTavern.git && cd NexusTavern
 
 ### H5: измерения и текущая приёмка
 
-Версия приложения, package/lockfile, API status и splash согласованы: **0.7.0-beta**.
+Версия приложения, package/lockfile, API status и splash согласованы: **0.8.0**.
 Замеры до/после и текущие проверки — [PERFORMANCE.md](./wip_development_plans/PERFORMANCE.md), команды —
 [tools/workspace-benchmark/README.md](./tools/workspace-benchmark/README.md). Профилирование
 не запускается вместе с приложением: это отдельные dev-команды на синтетических
