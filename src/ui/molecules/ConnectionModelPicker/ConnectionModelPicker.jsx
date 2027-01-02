@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
+import { decisionModelLabel, decisionProviders } from '@core/chats/decisionContract.js';
 import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { ModelIcon } from '@ui/atoms/ModelIcon/ModelIcon.jsx';
@@ -173,6 +174,10 @@ function ModelRow({
 
 export function ConnectionModelPicker({
   connections = [],
+  decisionConnections = [],
+  activeDecisionConnectionId = '',
+  showDecisionConnections = false,
+  onSelectDecisionConnection,
   customFamilies = [],
   activeConnectionId = '',
   allowConnectionFallback = true,
@@ -805,7 +810,7 @@ export function ConnectionModelPicker({
     },
   ];
 
-  if (connections.length === 0) {
+  if (connections.length === 0 && !showDecisionConnections) {
     if (hideTrigger) return null;
     return (
       <div className={`bb-conn-picker ${className}`.trim()} ref={wrapRef}>
@@ -821,6 +826,11 @@ export function ConnectionModelPicker({
         </Tooltip>
       </div>
     );
+  }
+
+  function openDecisionSettings(id) {
+    setOpenPane(null);
+    onOpenAddConnection?.('decisions', id);
   }
 
   const dotClass = getConnDotState(activeConn);
@@ -899,7 +909,18 @@ export function ConnectionModelPicker({
       ref={wrapRef}
       style={hideTrigger ? { display: 'none' } : undefined}
     >
-      {!hideTrigger && (
+      {!hideTrigger && connections.length === 0 && (
+        <button
+          type="button"
+          className="bb-conn-picker__empty-pill"
+          aria-expanded={openPane === 'provider'}
+          onClick={() => setOpenPane(openPane === 'provider' ? null : 'provider')}
+        >
+          <Icon name="plug" size={16} />
+          <span>Connections</span>
+        </button>
+      )}
+      {!hideTrigger && connections.length > 0 && (
         <div className={`bb-conn-picker__capsule ${openPane ? 'is-open' : ''}`}>
           <button
             type="button"
@@ -1485,6 +1506,47 @@ export function ConnectionModelPicker({
                 </div>
               );
             })}
+                {showDecisionConnections && (
+                  <>
+                    {connections.length > 0 && <Divider className="bb-conn-picker__divider" />}
+                    <div className="bb-conn-picker__sec-label">
+                      Decision connections
+                      <Button size="sm" icon="plus" iconSize={16}
+                        aria-label="Add decision connection"
+                        onClick={() => openDecisionSettings()}>
+                        Add
+                      </Button>
+                    </div>
+                    {decisionConnections.map((conn) => (
+                      <div key={conn.id} className={`bb-conn-picker__prov-card ${
+                        conn.id === activeDecisionConnectionId ? 'is-selected' : ''
+                      }`}>
+                        <div className="bb-conn-picker__prov-row">
+                          <button type="button" className="bb-conn-picker__prov-main"
+                            aria-pressed={conn.id === activeDecisionConnectionId}
+                            disabled={Boolean(busyConnId) || !onSelectDecisionConnection}
+                            onClick={() => runConnAction(conn.id, () =>
+                              onSelectDecisionConnection(conn.id))}>
+                            <span className="bb-conn-picker__prov-icon">
+                              <Icon name="globe" size={16} />
+                            </span>
+                            <span className="bb-conn-picker__prov-info">
+                              <span className="bb-conn-picker__prov-title">{conn.name}</span>
+                              <span className="bb-conn-picker__prov-sub">
+                                {decisionProviders[conn.provider]?.label || conn.provider}
+                                {' · '}{decisionModelLabel(conn) || 'No model selected'}
+                              </span>
+                            </span>
+                          </button>
+                          <Button variant="b2" size="sm" icon="sliders" iconSize={16}
+                            aria-label={`Edit ${conn.name}`}
+                            disabled={Boolean(busyConnId)}
+                            onClick={() => openDecisionSettings(conn.id)} />
+                        </div>
+                      </div>
+                    ))}
+                  </>
+                )}
           </OverlayScrollArea>
             </div>
           </div>,

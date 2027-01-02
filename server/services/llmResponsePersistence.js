@@ -29,6 +29,7 @@ import { extractGroupCharacterMentions } from '../../src/core/groups/groupReplyP
 
 export async function persistGeneratedOutput({
   persist,
+  defer = false,
   characterAvatar,
   isGroup = false,
   groupMembers = [],
@@ -56,7 +57,9 @@ export async function persistGeneratedOutput({
     finalCleanReasoning.length > 0 ||
     Boolean(imageMessage) ||
     Boolean(agentActivity);
-  if (!persist || !characterAvatar || !chatFileName || !hasAnyOutput) {
+  if (
+    (!persist && !defer) || !characterAvatar || !chatFileName || !hasAnyOutput
+  ) {
     return null;
   }
 
@@ -81,47 +84,33 @@ export async function persistGeneratedOutput({
       : { fallback_info: fallbackInfo || null }),
   };
 
-  if (imageMessage && !imageMessage.is_system) {
-    return patchChatMessage(characterAvatar, chatFileName, imageMessage.index, {
-      mes: finalCleanText, ...metaFields,
-    }, Boolean(isGroup));
-  }
+  const imageIndex = imageMessage && !imageMessage.is_system
+    ? imageMessage.index : null;
+  const isPatchMode = normalizedMode === 'swipe' || normalizedMode === 'continue';
+  const index = imageIndex ?? (isPatchMode ? resolvedIdx : null);
+  const field = imageIndex != null ? 'mes'
+    : normalizedMode === 'swipe' ? 'addSwipeText' : 'appendToActiveSwipe';
 
-  if (normalizedMode === 'swipe' && resolvedIdx !== null) {
-    return patchChatMessage(characterAvatar, chatFileName, resolvedIdx, {
-      addSwipeText: finalCleanText,
-      ...metaFields,
-    }, Boolean(isGroup));
-  }
-  if (normalizedMode === 'continue' && resolvedIdx !== null) {
-    return patchChatMessage(characterAvatar, chatFileName, resolvedIdx, {
-      appendToActiveSwipe: finalCleanText,
-      ...metaFields,
-    }, Boolean(isGroup));
-  }
-
-  if (isGroup) {
-    const { firstMention } = extractGroupCharacterMentions(finalCleanText, groupMembers);
-    return appendChatMessage(
-      characterAvatar,
-      chatFileName,
-      {
-        name: firstMention?.name || charName,
+  const speaker = isGroup && index == null
+    ? extractGroupCharacterMentions(finalCleanText, groupMembers).firstMention
+    : null;
+  const payload = index == null
+    ? {
+        name: speaker?.name || charName,
         is_user: false,
         mes: finalCleanText,
-        ...(firstMention?.avatar ? { force_avatar: firstMention.avatar } : {}),
+        ...(speaker?.avatar ? { force_avatar: speaker.avatar } : {}),
         ...metaFields,
-      },
-      true,
-    );
-  }
+      }
+    : { [field]: finalCleanText, ...metaFields };
 
-  return appendChatMessage(characterAvatar, chatFileName, {
-    name: charName,
-    is_user: false,
-    mes: finalCleanText,
-    ...metaFields,
-  }, false);
+  if (!persist) {
+    const body = isGroup ? { ...payload, isGroup: true } : payload;
+    return { pending: { index, payload: body } };
+  }
+  return index == null
+    ? appendChatMessage(characterAvatar, chatFileName, payload, isGroup)
+    : patchChatMessage(characterAvatar, chatFileName, index, payload, isGroup);
 }
 
 export async function finalizeAndPersistStreamResponse({
@@ -141,6 +130,7 @@ export async function finalizeAndPersistStreamResponse({
 }) {
   const {
     stoppedByUser,
+    incomplete,
     streamingTimeout = null,
     timeoutMessage = '',
     generatedText,
@@ -237,8 +227,8 @@ export async function finalizeAndPersistStreamResponse({
     throw emptyErr;
   }
 
-  const savedResult = await persistGeneratedOutput({
-    persist,
+  const result = await persistGeneratedOutput({
+    persist, defer: !persist,
     characterAvatar,
     isGroup: Boolean(isGroup || compiled?.isGroup),
     groupMembers: compiled?.groupMembers || [],
@@ -261,6 +251,8 @@ export async function finalizeAndPersistStreamResponse({
     imageMessage: imageMessages.at(-1)?.message,
     agentActivity,
   });
+  const pending = result?.pending;
+  const savedResult = pending ? null : result;
   if (savedResult) await persistGlobalMacroVariables(compiled?.macroVariableChanges?.global);
   let persistedAutoChatTitle = '';
   if (savedResult && extractedAutoChatTitle && persist && characterAvatar && chatFileName) {
@@ -363,11 +355,19 @@ export async function finalizeAndPersistStreamResponse({
         ? 'STREAM: OFF (SSE)'
         : 'STREAM: OFF (NO-SSE)';
 
+  const outputStatus = streamingTimeout ? 'timed_out' : stoppedByUser
+    ? 'stopped' : incomplete ? 'incomplete' : 'completed';
+  const [outputLabel, outputBadge] = {
+    timed_out: ['Timed out', 'TIMEOUT'], stopped: ['Stopped', 'STOPPED'],
+    incomplete: ['Incomplete', 'INCOMPLETE'], completed: ['Completed', 'OK'],
+  }[outputStatus];
+  const outputWarning = outputStatus !== 'completed';
   recordConsoleLog({
     category: 'output',
-    level: streamingTimeout || stoppedByUser ? 'warn' : 'success',
+    level: outputWarning ? 'warn' : 'success',
     scope: 'LLM Output',
-    title: `${streamingTimeout ? 'Timed out' : stoppedByUser ? 'Stopped' : 'Completed'} ${normalizedMode.toUpperCase()} from ${activeTarget.connectionName} → ${resolvedRespondedModel || activeTarget.modelName}`,
+    title: `${outputLabel} ${normalizedMode.toUpperCase()} from ` +
+      `${activeTarget.connectionName} → ${resolvedRespondedModel || activeTarget.modelName}`,
     summary: `~${outputTokens} tok in ${(durationMs / 1000).toFixed(2)}s${
       tokensPerSec ? ` (${tokensPerSec} tok/s)` : ''
     }${
@@ -380,9 +380,12 @@ export async function finalizeAndPersistStreamResponse({
         : cacheWriteTok > 0
           ? ` • Cache write ${cacheWriteTok.toLocaleString('en-US')} tok`
           : ''
-    }${chatFileName ? ` • Saved to "${chatFileName}"` : ''}`,
+    }${savedResult?.message ? ` • Saved to "${chatFileName}"` : ''}`,
     badges: [
-      { label: streamingTimeout ? 'TIMEOUT' : stoppedByUser ? 'STOPPED' : 'OK', tone: streamingTimeout || stoppedByUser ? 'warn' : 'ok' },
+      {
+        label: outputBadge,
+        tone: outputWarning ? 'warn' : 'ok',
+      },
       { label: resolvedStreamBadgeLabel, tone: resolvedStreaming.modeKey === 'on' ? 'ok' : 'warn' },
       ...(resolvedRespondedModel && resolvedRespondedModel !== resolvedRequestedModel
         ? [{ label: `ACTUAL: ${resolvedRespondedModel}`, tone: 'accent' }]
@@ -397,7 +400,7 @@ export async function finalizeAndPersistStreamResponse({
           : []),
     ],
     details: {
-      status: streamingTimeout ? 'timed_out' : stoppedByUser ? 'stopped' : 'completed',
+      status: outputStatus,
       streamingTimeout,
       connectionName: activeTarget.connectionName,
       modelName: activeTarget.modelName,
@@ -418,7 +421,7 @@ export async function finalizeAndPersistStreamResponse({
       tokenUsage: tokenUsage || null,
       reasoning: finalCleanReasoning,
       response: finalCleanText,
-      savedFile: chatFileName || null,
+      savedFile: savedResult?.message ? chatFileName : null,
       fallbackInfo: fallbackInfo || null,
     },
   });
@@ -428,8 +431,11 @@ export async function finalizeAndPersistStreamResponse({
     ...savedMacroState,
     mode: normalizedMode,
     stopped: stoppedByUser,
+    ...(incomplete && { incomplete: true }),
+    ...(pending && { pending }),
     ...(streamingTimeout ? { streamingTimeout, error: timeoutMessage } : {}),
-    text: normalizedMode === 'continue' && !imageMessages.length ? `${baseContinueText}${finalCleanText}` : finalCleanText,
+    text: normalizedMode === 'continue' && !imageMessages.length
+      ? `${baseContinueText}${finalCleanText}` : finalCleanText,
     appendedText: finalCleanText,
     reasoning: finalCleanReasoning,
     durationMs,

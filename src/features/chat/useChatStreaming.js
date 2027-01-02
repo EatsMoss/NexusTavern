@@ -1,12 +1,12 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { createReasoningClock } from '@core/messages/reasoningClock.js';
 import {
-  streamApiHubGeneration,
   stopApiHubGeneration,
   fetchConnectionTelemetry,
   submitImageReview,
 } from '@core/api/apiHubApi.js';
 import { fetchCharacterChats } from '@core/chats/chatsApi.js';
+import { generateChat } from './decisionGeneration.js';
 import { isStreamTabHidden, subscribeStreamVisibility } from '@core/chats/streamVisibility.js';
 import { prepareNotificationAudio } from '@core/customization/notificationAudio.js';
 import { insertComfyChatMessage, materializeComfyReply } from '@core/comfyui/chatMessages.js';
@@ -41,6 +41,7 @@ function applyOptimisticStreamStart(setMessages, {
           sender: activeCharacterName || 'Character',
           isUser: false,
           isStreaming: true,
+          streamMode: mode,
           streamPhase: 'waiting',
           streamStalled: false,
           streamStatus: null,
@@ -71,7 +72,7 @@ function applyOptimisticStreamStart(setMessages, {
       if (!isTarget) return m;
       if (mode === 'continue') {
         onCaptureContinueBase(m.text || '', m.reasoning || '');
-        return { ...m, webFetchActions: [], isStreaming: true, streamPhase: 'waiting', streamStalled: false, streamStatus: null };
+        return { ...m, webFetchActions: [], streamMode: mode, isStreaming: true, streamPhase: 'waiting', streamStalled: false, streamStatus: null };
       }
       return {
         ...m,
@@ -82,6 +83,7 @@ function applyOptimisticStreamStart(setMessages, {
         imageAspectRatio: undefined,
         attachments: m.image ? [] : m.attachments,
         isStreaming: true,
+        streamMode: mode,
         streamPhase: 'waiting',
         streamStalled: false,
         streamStatus: null,
@@ -439,6 +441,8 @@ export function useChatStreaming({
   activeCharacterName,
   activeCardFull,
   activePersonaAvatar = '',
+  personaName,
+  personaDescription,
   messages,
   activeOpenaiDoc,
   apiHubState,
@@ -598,6 +602,7 @@ export function useChatStreaming({
       activeStreamCardRef.current = streamCardId || '';
       activeStreamChatRef.current = targetFile || '';
       const requestId = injectionTurn?.requestId || `gen_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      let attemptRequestId = requestId;
       genRequestIdRef.current = requestId;
       const abortCtrl = new AbortController();
       let errorSoundPlayed = false;
@@ -635,6 +640,8 @@ export function useChatStreaming({
         clearReasoningTimer();
       };
       let donePayloadRef = null;
+      const history = overrideMessages || messages;
+      const card = activeCardFull ?? {};
       let resolveDrainRef = null;
       const drainCompletePromise = new Promise((resolve) => {
         resolveDrainRef = resolve;
@@ -830,7 +837,7 @@ export function useChatStreaming({
       const unsubscribeVisibility = subscribeStreamVisibility(scheduleUiFlush);
       try {
         injectionTurn?.assertCurrent();
-        await streamApiHubGeneration(
+        await generateChat(
           {
             requestId,
             ...(injectionTurn ? { ephemeralPluginContributions: injectionTurn.ids } : {}),
@@ -853,13 +860,31 @@ export function useChatStreaming({
           },
           {
             signal: abortCtrl.signal,
+            onRequest: (id) => {
+              attemptRequestId = id;
+              genRequestIdRef.current = id;
+            },
+            context: {
+              charName: card.nickname || card.name || activeCharacterName,
+              userName: personaName, personaDescription,
+              charDescription: card.description, charPersonality: card.personality,
+              charScenario: card.scenario, mesExamplesRaw: card.mes_example,
+              charSystemPrompt: card.system_prompt,
+              charPostHistory: card.post_history_instructions,
+              modelId: apiHubState?.activeModelId,
+              lastMessage: history.at(-1)?.text,
+              lastUserMessage: history.findLast((m) => m.isUser)?.text,
+              lastCharMessage: history.findLast((m) => !m.isUser)?.text,
+            },
             onEvent: (evt) => {
               if (!evt || typeof evt !== 'object') return;
-              if (abortCtrl.signal.aborted || genRequestIdRef.current !== requestId ||
+              if (abortCtrl.signal.aborted || genRequestIdRef.current !== attemptRequestId ||
                 latestContextRef.current.selectedCardId !== streamCardId || latestContextRef.current.activeChatFile !== targetFile) return;
               if (evt.hub) setApiHubState(evt.hub);
-              if (evt.type === 'web_fetch') {
-                if (evt.requestId !== requestId || typeof evt.callId !== 'string') return;
+              if (evt.type === 'decision_warning') {
+                setGenerationNotice((text) => text ? `${text}\n${evt.message}` : evt.message);
+              } else if (evt.type === 'web_fetch') {
+                if (evt.requestId !== attemptRequestId || typeof evt.callId !== 'string') return;
                 let url = '';
                 try {
                   const parsed = new URL(evt.url);
@@ -880,11 +905,11 @@ export function useChatStreaming({
                 scheduleUiFlush();
               } else if (evt.type === 'image_review') {
                 if (latestContextRef.current.selectedCardId !== streamCardId || latestContextRef.current.activeChatFile !== targetFile) {
-                  submitImageReview({ requestId, reviewId: evt.reviewId, action: 'cancel' }).catch(() => {});
+                  submitImageReview({ requestId: attemptRequestId, reviewId: evt.reviewId, action: 'cancel' }).catch(() => {});
                   return;
                 }
                 if (reviewRef.current?.reviewId !== evt.reviewId) {
-                  const pending = { ...evt, requestId, cardId: streamCardId, chatFile: targetFile };
+                  const pending = { ...evt, requestId: attemptRequestId, cardId: streamCardId, chatFile: targetFile };
                   reviewRef.current = pending;
                   setImageReview(pending);
                 }
@@ -954,7 +979,7 @@ export function useChatStreaming({
                 if (evt.worldInfoInfo) streamWorldInfoInfo = evt.worldInfoInfo;
                 if (mode === 'continue' && typeof evt.baseText === 'string') baseText = evt.baseText;
                 scheduleUiFlush();
-              } else if (evt.type === 'fallback_reset') {
+              } else if (evt.type === 'fallback_reset' || evt.type === 'decision_reset') {
                 setMessages((previous) => previous.map((message) => message.id === tempStreamId
                   || (mode !== 'reply' && message.index === targetMessageIndex) ? { ...message, webFetchActions: [] } : message));
                 clearReasoningTimer();
@@ -968,16 +993,18 @@ export function useChatStreaming({
                 streamPhase = 'waiting';
                 streamStalled = false;
                 streamStatus = null;
-                streamApiName = evt.toApi || streamApiName;
-                streamModelName = evt.toModel || streamModelName;
-                streamFallbackInfo = evt.fallbackInfo || {
-                  fromApi: evt.fromApi || '',
-                  fromModel: evt.fromModel || '',
-                  toApi: evt.toApi || '',
-                  toModel: evt.toModel || '',
-                  reason: 'Model refusal detected',
-                  error: 'Primary model refused generation',
-                };
+                if (evt.type === 'fallback_reset') {
+                  streamApiName = evt.toApi || streamApiName;
+                  streamModelName = evt.toModel || streamModelName;
+                  streamFallbackInfo = evt.fallbackInfo || {
+                    fromApi: evt.fromApi || '',
+                    fromModel: evt.fromModel || '',
+                    toApi: evt.toApi || '',
+                    toModel: evt.toModel || '',
+                    reason: 'Model refusal detected',
+                    error: 'Primary model refused generation',
+                  };
+                }
                 scheduleUiFlush();
               } else if (evt.type === 'delta') {
                 if (evt.reasoningDelta || evt.textDelta) {
@@ -1113,14 +1140,16 @@ export function useChatStreaming({
             ? { ...message, webFetchActions: message.webFetchActions.map((action) => action.status === 'reading'
               ? { ...action, status: 'failed', message: 'Reading stopped.' } : action) } : message));
         }
-        if (reviewRef.current?.requestId === requestId) { reviewRef.current = null; setImageReview(null); }
+        if (reviewRef.current?.requestId === attemptRequestId) { reviewRef.current = null; setImageReview(null); }
         clearStallTimer();
         if (genRafRef.current) {
           cancelAnimationFrame(genRafRef.current);
           genRafRef.current = null;
         }
-        if (genRequestIdRef.current === requestId) genRequestIdRef.current = '';
-        if (genAbortRef.current === abortCtrl) genAbortRef.current = null;
+        if (genAbortRef.current === abortCtrl) {
+          genRequestIdRef.current = '';
+          genAbortRef.current = null;
+        }
         if (activeStreamCardRef.current === streamCardId) { activeStreamCardRef.current = ''; activeStreamChatRef.current = ''; }
         setIsGenerating(false);
         if (latestContextRef.current.selectedCardId === streamCardId
@@ -1155,6 +1184,8 @@ export function useChatStreaming({
       activeCharacterName,
       activeCardFull,
       activePersonaAvatar,
+      personaName,
+      personaDescription,
       messages,
       activeOpenaiDoc,
       apiHubState,

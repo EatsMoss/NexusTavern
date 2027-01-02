@@ -138,7 +138,7 @@ export async function streamApiHubGeneration(payload = {}, { signal, onEvent } =
   let lastSeq = 0;
   let reachedTerminal = false;
   let stalledErrors = 0;
-  let attempt = 0;
+  let initialError;
   const maxResumes = 45;
 
   const handleEvent = (evt) => {
@@ -147,16 +147,15 @@ export async function streamApiHubGeneration(payload = {}, { signal, onEvent } =
       if (evt._seq <= lastSeq) return;
       lastSeq = evt._seq;
     }
-    if (evt.type === 'done' || evt.type === 'error') {
-      reachedTerminal = true;
-    }
+    if (evt.type === 'done' || evt.type === 'error') reachedTerminal = true;
     onEvent?.(evt);
   };
 
-  while (!reachedTerminal && !signal?.aborted && attempt <= maxResumes) {
+  for (let attempt = 0; attempt <= maxResumes; attempt++) {
+    signal?.throwIfAborted();
+    if (reachedTerminal) return;
     const seqBeforeAttempt = lastSeq;
     const isInitial = attempt === 0;
-    attempt += 1;
 
     try {
       await apiFetchSse(isInitial ? '/api/hub/generate' : '/api/hub/generate/resume', {
@@ -165,33 +164,25 @@ export async function streamApiHubGeneration(payload = {}, { signal, onEvent } =
         onEvent: handleEvent,
       });
 
-      if (signal?.aborted) throw signal.reason;
-      if (reachedTerminal) {
-        return;
-      }
+      signal?.throwIfAborted();
+      if (reachedTerminal) return;
 
-      // Stream closed cleanly by an intermediary proxy (e.g. Serveo 10s cap) before `done`:
-      // reconnect immediately from `lastSeq`.
+      // Resume from the last event if a proxy closed the stream early.
       stalledErrors = lastSeq > seqBeforeAttempt ? 0 : stalledErrors + 1;
       if (stalledErrors > 6) {
         throw new Error('Generation stream interrupted before completion');
       }
     } catch (err) {
-      if (signal?.aborted || err?.name === 'AbortError') {
-        throw err;
-      }
-      // Fatal HTTP errors (401 Unauthorized, 404 session missing on initial call, 400 bad request)
-      if (err?.status === 400 || err?.status === 401 || err?.status === 403) {
-        throw err;
-      }
-      if (!isInitial && err?.status === 404) {
-        throw err;
+      if (signal?.aborted || err?.name === 'AbortError') throw err;
+      if ([400, 401, 403].includes(err?.status)) throw err;
+      // A failed start can leave no session for the resume request.
+      if (isInitial) initialError = err;
+      else if (err?.status === 404) {
+        throw (lastSeq === 0 ? initialError ?? err : err);
       }
 
       stalledErrors = lastSeq > seqBeforeAttempt ? 0 : stalledErrors + 1;
-      if (stalledErrors > 4) {
-        throw err;
-      }
+      if (stalledErrors > 4) throw err;
       await new Promise((resolve, reject) => {
         const onAbort = () => { clearTimeout(timer); signal?.removeEventListener('abort', onAbort); reject(signal.reason); };
         const timer = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, 250 * stalledErrors);

@@ -12,12 +12,18 @@ import {
   SegmentedGroup,
 } from '@ui/index.js';
 import { scanLocalLlmServers } from '@core/api/apiHubApi.js';
+import { DecisionPanel } from './DecisionPanel.jsx';
 import './ApiHubModal.css';
 
-const CONNECTION_TYPE_TABS = [
+const PROVIDER_TYPE_TABS = [
   { value: 'official_api', label: 'Official API' },
   { value: 'local_llm', label: 'Local LLM' },
   { value: 'custom_endpoint', label: 'Custom / Proxy' },
+];
+
+const CONNECTION_TYPE_TABS = [
+  ...PROVIDER_TYPE_TABS,
+  { value: 'decisions', label: 'Decisions' },
 ];
 
 const DEFAULT_LOCAL_PRESETS = [
@@ -117,8 +123,14 @@ export function ApiHubModal({
   onClose,
   onCreateCustomProvider,
   skipLabel = '',
+  setup = false,
+  initialTab = 'official_api',
+  decisionConnectionId = '',
+  onDecisionState,
 }) {
-  const [mode, setMode] = useState('official_api');
+  const startTab = setup ? 'official_api' : initialTab;
+  const [mode, setMode] = useState(startTab);
+  const [decisionFooter, setDecisionFooter] = useState(null);
   const [baseUrl, setBaseUrl] = useState('');
   const [officialId, setOfficialId] = useState('openai');
   const [keysText, setKeysText] = useState('');
@@ -198,7 +210,7 @@ export function ApiHubModal({
       setUnsavedPromptOpen(false);
       return;
     }
-    setMode('official_api');
+    setMode(startTab);
     setBaseUrl('');
     setOfficialId('openai');
     setKeysText('');
@@ -211,7 +223,7 @@ export function ApiHubModal({
     setBusy(false);
     setBanner(null);
     setUnsavedPromptOpen(false);
-  }, [open]);
+  }, [open, startTab]);
 
   useEffect(() => {
     if (open && mode === 'local_llm') {
@@ -264,8 +276,9 @@ export function ApiHubModal({
 
   if (!open) return null;
 
+  const isDecision = mode === 'decisions';
   const canSubmit =
-    !busy &&
+    !isDecision && !busy &&
     (mode === 'official_api' ? parsedKeysCount > 0 : Boolean(baseUrl.trim()));
 
   const isDirty = Boolean(
@@ -274,7 +287,7 @@ export function ApiHubModal({
 
   const handleRequestClose = () => {
     if (busy) return;
-    if (isDirty) {
+    if (!isDecision && isDirty) {
       setUnsavedPromptOpen(true);
       return;
     }
@@ -282,6 +295,7 @@ export function ApiHubModal({
   };
 
   const handleModeChange = (nextMode) => {
+    if (busy) return;
     setMode(nextMode);
     setBanner(null);
     setBaseUrl('');
@@ -401,11 +415,11 @@ export function ApiHubModal({
       <Modal
         open={open}
         onClose={handleRequestClose}
-        title="Add Connection"
+        title={isDecision ? 'Decision Settings' : 'Add Connection'}
         icon="plug"
         width={480}
         className="bb-api-modal-frame"
-        footer={
+        footer={isDecision ? decisionFooter : (
           <div className="bb-api-modal__footer">
             <Button
               variant="b1"
@@ -425,18 +439,30 @@ export function ApiHubModal({
               {busy ? 'Connecting...' : 'Connect'}
             </Button>
           </div>
-        }
+        )}
       >
-        <form className="bb-api-modal__form" onSubmit={handleConnect}>
-          <div className="bb-api-modal__tabs">
-            <SegmentedGroup
-              fullWidth
-              options={CONNECTION_TYPE_TABS}
-              value={mode}
-              onChange={handleModeChange}
+        <div className="bb-api-modal__form">
+          {!(isDecision && decisionConnectionId) && (
+            <div className="bb-api-modal__tabs">
+              <SegmentedGroup
+                fullWidth
+                options={setup ? PROVIDER_TYPE_TABS : CONNECTION_TYPE_TABS}
+                value={mode}
+                onChange={handleModeChange}
+              />
+            </div>
+          )}
+          {isDecision ? (
+            <DecisionPanel
+              key={decisionConnectionId || 'new'}
+              hubState={hubState}
+              connectionId={decisionConnectionId}
+              onFooter={setDecisionFooter}
+              onClose={onClose}
+              onDecisionState={onDecisionState}
             />
-          </div>
-
+          ) : (
+          <form className="bb-api-modal__form" onSubmit={handleConnect}>
           {mode === 'official_api' && (
             <>
               <Dropdown
@@ -612,7 +638,9 @@ export function ApiHubModal({
               <span>{banner.text}</span>
             </div>
           )}
-        </form>
+          </form>
+          )}
+        </div>
       </Modal>
 
       <UnsavedChangesModal

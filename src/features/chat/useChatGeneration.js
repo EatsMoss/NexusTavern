@@ -5,7 +5,11 @@ import { useChatStreaming } from './useChatStreaming.js';
  * Adapts the generation stream and routes recoverable notices to the toast stack.
  * Dependencies and returned commands are explicit; no global workspace store.
  */
-export function useChatGeneration({ sessionState, window, selectedCardId, isGroup = false, activeCharacter, activeCardFull, activePersonaAvatar, activeOpenaiDoc, apiHubState, setApiHubState, pushToast }) {
+export function useChatGeneration({
+  sessionState, window, selectedCardId, isGroup = false,
+  activeCharacter, activeCardFull, personaName, personaDescription,
+  activePersonaAvatar, activeOpenaiDoc, apiHubState, setApiHubState, pushToast,
+}) {
   const { setChatFiles, setTimelineChats, activeChatFile, messages, setMessages, setChatMetaStats, mapServerMsgToUi } = sessionState;
   const { openChatFileWindow } = window;
 
@@ -35,6 +39,8 @@ export function useChatGeneration({ sessionState, window, selectedCardId, isGrou
       activeCharacterName: activeCharacter?.name || 'Character',
       activeCardFull,
       activePersonaAvatar,
+      personaName,
+      personaDescription,
       messages,
       activeOpenaiDoc,
       apiHubState,

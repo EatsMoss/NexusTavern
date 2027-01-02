@@ -2,6 +2,8 @@
 node_modules/
 
 # Build outputs
+/result
+/result-*
 dist/
 build/
 release/
@@ -37,3 +39,6 @@ data/default-user/*/*
 .idea/
 .DS_Store
 Thumbs.db
+
+flake.nix
+flake.lock

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { exec } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
+import { decisionsRouter } from './routes/decisions.js';
 import { createLifecycle, installShutdownHandlers } from './lifecycle.js';
 import { DEFAULT_USER_DIR, ensureUserDirectories } from './utils/paths.js';
 import { initializePairingKey } from './utils/auth.js';
@@ -48,7 +49,12 @@ export async function startServer({ port = Number(process.env.NEXUSTAVERN_SERVER
     const failures = results.filter((result) => result.status === 'rejected').map((result) => result.reason);
     if (failures.length) throw new AggregateError(failures, 'Shutdown cleanup failed.');
   });
-  const app = createApp({ serverPort: port, clientPort: Number(process.env.NEXUSTAVERN_CLIENT_PORT) || 5173, lifecycle });
+  const app = createApp({
+    serverPort: port,
+    clientPort: Number(process.env.NEXUSTAVERN_CLIENT_PORT) || 5173,
+    lifecycle,
+    configureRoutes: (app) => app.use('/api/decisions-plugin', decisionsRouter),
+  });
   app.locals.lifecycle = lifecycle;
   const server = await new Promise((resolve, reject) => {
     const instance = app.listen(port, host, () => resolve(instance));

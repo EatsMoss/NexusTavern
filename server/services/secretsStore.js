@@ -6,6 +6,12 @@ import { readStoredJson } from '../utils/storedJson.js';
 import { withFileMutation } from '../utils/fileMutation.js';
 
 export const SECRETS_FILE_PATH = path.join(DEFAULT_USER_DIR, 'secrets.json');
+export const TYPESAFE_KEY_PREFIX = 'api_key_typesafe_';
+
+function isDecisionSecret(key) {
+  return key.startsWith(TYPESAFE_KEY_PREFIX) ||
+    key.startsWith('api_key_decision_');
+}
 
 /**
  * Canonical SillyTavern secret keys stored in `data/default-user/secrets.json`.
@@ -90,7 +96,7 @@ export function getSecretsZeroTrustStatus() {
   });
 
   for (const [key, val] of Object.entries(rawSecrets)) {
-    if (knownKeys.has(key)) continue;
+    if (knownKeys.has(key) || isDecisionSecret(key)) continue;
     if (key === 'csrfSecret' || key === '_migrated') continue;
     const hasKey = typeof val === 'string' && val.trim().length > 0;
     providers.push({
@@ -115,40 +121,47 @@ export function getSecretsZeroTrustStatus() {
 /**
  * Sets or updates a single secret key in `secrets.json`.
  */
-export async function setSecretValue(secretKey, rawValue) {
+export async function setSecretValue(secretKey, rawValue, { decision = false } = {}) {
   const cleanKey = String(secretKey || '').trim();
   if (!cleanKey || cleanKey === '__proto__' || cleanKey === 'constructor') {
     throw new Error('Invalid secret key name');
   }
 
-  return withFileMutation(SECRETS_FILE_PATH, async () => {
-  const secrets = readRawSecretsServerOnly();
-  const cleanVal = typeof rawValue === 'string' ? rawValue.trim() : '';
-
-  if (!cleanVal) {
-    delete secrets[cleanKey];
-  } else {
-    secrets[cleanKey] = cleanVal;
+  if (isDecisionSecret(cleanKey) !== decision) {
+    throw new Error('Invalid secret key namespace');
   }
 
-  await writeRawSecretsServerOnly(secrets);
-  return getSecretsZeroTrustStatus();
+  return withFileMutation(SECRETS_FILE_PATH, async () => {
+    const secrets = readRawSecretsServerOnly();
+    const cleanVal = typeof rawValue === 'string' ? rawValue.trim() : '';
+
+    if (!cleanVal) {
+      delete secrets[cleanKey];
+    } else {
+      secrets[cleanKey] = cleanVal;
+    }
+
+    await writeRawSecretsServerOnly(secrets);
+    if (!decision) return getSecretsZeroTrustStatus();
   });
 }
 
 /**
  * Deletes a secret key from `secrets.json`.
  */
-export async function deleteSecretValue(secretKey) {
+export async function deleteSecretValue(secretKey, { decision = false } = {}) {
   const cleanKey = String(secretKey || '').trim();
   if (!cleanKey) {
     throw new Error('Missing secret key name');
+  }
+  if (isDecisionSecret(cleanKey) !== decision) {
+    throw new Error('Invalid secret key namespace');
   }
   return withFileMutation(SECRETS_FILE_PATH, async () => {
     const secrets = readRawSecretsServerOnly();
     delete secrets[cleanKey];
     await writeRawSecretsServerOnly(secrets);
-    return getSecretsZeroTrustStatus();
+    if (!decision) return getSecretsZeroTrustStatus();
   });
 }
 

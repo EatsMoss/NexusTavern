@@ -14,6 +14,7 @@ const CATEGORIES = [
 
 const BUILTIN_EXTENSION_TITLES = {
   regex: 'Regex Studio',
+  'decision-tree': 'Decision Tree',
   recap: 'Message Recap',
   'auto-title': 'Chat Auto-Title',
   refusal: 'Refusal Catcher',
@@ -22,6 +23,7 @@ const BUILTIN_EXTENSION_TITLES = {
 };
 
 const LazyPluginManagerModal = lazy(() => import('@ui/organisms/PluginManagerPanel/PluginManagerModal.jsx').then((module) => ({ default: module.PluginManagerModal })));
+import { DecisionsTomeContent } from './DecisionsTomeContent.jsx';
 
 const LazyStImporterTomePanel = lazy(() =>
   import('@features/st-importer/StImporterTomePanel.jsx').then((m) => ({
@@ -125,9 +127,8 @@ export function PluginsTomeContent({
     handleFetchHubTelemetry: onFetchHubTelemetry,
     handleAddHubCustomFamily: onAddHubCustomFamily,
     handleDeleteHubCustomFamily: onDeleteHubCustomFamily,
-    setApiModalOpen,
+    handleClickModelBadge: onOpenAddConnection,
   } = apiHub;
-  const onOpenAddConnection = () => setApiModalOpen(true);
   const personaName = personasWs.activePersonaObj?.name || personasWs.personaName || 'User';
   const latestMessageText =
     chat.messages.length > 0
@@ -253,6 +254,13 @@ export function PluginsTomeContent({
               onDeleteCustomFamily={onDeleteHubCustomFamily}
               onOpenAddConnection={onOpenAddConnection}
             />
+          ) : activeExtensionId === 'decision-tree' ? (
+            <DecisionsTomeContent
+              connections={apiHubState?.decisionConnections}
+              activeConnectionId={apiHubState?.activeDecisionConnectionId}
+              onOpenAddConnection={onOpenAddConnection}
+              onBack={() => setActiveExtensionId(null)}
+            />
           ) : activeExtensionId === 'regex' ? (
             <LazyRegexTomePanel
               {...detailNavigation}
@@ -328,6 +336,13 @@ export function PluginsTomeContent({
                   toggleChecked={Boolean(refusalCatcher?.enabled)}
                   onToggleChange={refusalCatcher?.handleToggleEnabled}
                   onClick={() => setActiveExtensionId('refusal')}
+                />
+
+                <ModuleNavCard
+                  icon="codeBranch"
+                  title="Decision Tree"
+                  subtitle="Evaluate replies and run actions for each branch"
+                  onClick={() => setActiveExtensionId('decision-tree')}
                 />
               </SettingsGroup>}
               {(!workspace || category === 'built-in') && <SettingsGroup title="Image Generation" icon="images">

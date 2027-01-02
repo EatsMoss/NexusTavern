@@ -1,10 +1,19 @@
 import { useCallback, useRef } from 'react';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
-import { createNewChat, uploadChatAttachments, appendMessageToChat } from '@core/chats/chatsApi.js';
+import {
+  createNewChat, uploadChatAttachments, appendMessageToChat as saveChatMessage,
+} from '@core/chats/chatsApi.js';
 import { getCustomizationRuntimeSnapshot } from '@core/customization/customizationRuntimeStore.js';
 import { applyTextFormattingRules } from '@core/messages/messageDecorator.js';
 import { readFileAsBase64 } from '@core/utils/imageCodec.js';
 import { revokeAttachmentDraft } from '@ui/index.js';
+import { chatPrompts } from './ephemeral-prompts/ephemeralPromptsStore.js';
+
+async function appendMessageToChat(cardId, file, message) {
+  const result = await saveChatMessage(cardId, file, message);
+  if (result?.message) chatPrompts(cardId, file).advance();
+  return result;
+}
 
 /**
  * Sends messages and requests reply/swipe/continue generation for explicit chat targets.
@@ -94,6 +103,7 @@ export function useChatComposerActions({ generation, presentation, sessionState,
           assertOwner();
           let targetFile = activeChatFile;
           let createdFreshChat = false;
+          let generationHistory = messages;
           if (!targetFile) {
             if (!hasPayload) return { ok: false, restoreDraft: true };
             if (beforeSend) {
@@ -126,7 +136,8 @@ export function useChatComposerActions({ generation, presentation, sessionState,
               recordSessionPointer(selectedCardId, targetFile);
             }
             if (created?.messages) {
-              setMessages(created.messages.map(mapServerMsgToUi));
+              generationHistory = created.messages.map(mapServerMsgToUi);
+              setMessages(generationHistory);
             }
           }
 
@@ -191,6 +202,7 @@ export function useChatComposerActions({ generation, presentation, sessionState,
 
               if (appended?.message) {
                 const newUi = mapServerMsgToUi(appended.message);
+                generationHistory = [...generationHistory, newUi];
                 appendedTotalMessages =
                   appended.totalMessages || Number(newUi.index || 0) + 1;
                 setMessages((prev) => [...prev, newUi]);
@@ -228,6 +240,7 @@ export function useChatComposerActions({ generation, presentation, sessionState,
             await runChatGenerationStream({
               mode: shouldContinueLastAi ? 'continue' : 'reply',
               targetFile,
+              overrideMessages: generationHistory,
               ...(injectionTurn ? { injectionTurn } : {}),
               ...(shouldContinueLastAi ? { targetMessageIndex: tailMsg.index } : {}),
             });

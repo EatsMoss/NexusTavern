@@ -42,6 +42,8 @@ import {
 } from './llmReasoningParser.js';
 import {
   buildProviderRequestPayload,
+  readToolArguments,
+  NON_STREAM_CONNECT_TIMEOUT_MS,
   isGeminiFlexPayload,
   openUpstreamStreamWithFailover,
   readUpstreamSseBody,
@@ -94,7 +96,13 @@ export async function executeSingleTargetAttempt(options) {
   const scope = JSON.stringify([options.target.connectionId, options.target.upstreamModelId || options.target.modelId]);
   const result = await rpmRetryController.run({ scope, signal: options.signal, onEvent: options.onEvent,
     allowWindow: !(options.compiled.samplers.stream === false && options.compiled.samplers.upstream_non_streaming === true),
-    execute: (onProviderProgress) => executeWithModelWait({ ...options, onProviderProgress }) });
+    execute: (onProviderProgress) => options.compiled.tool
+      ? executeDecisionTool(options)
+      : executeWithModelWait({ ...options, onProviderProgress }) });
+  if (options.compiled.tool) {
+    options.signal?.throwIfAborted();
+    return result.args;
+  }
   return result?.stoppedBeforeRetry ? stoppedBeforeStartResult(options) : result;
 }
 
@@ -112,6 +120,38 @@ async function executeWithModelWait(options) {
   return result?.stoppedBeforeRetry ? stoppedBeforeStartResult(options) : result;
 }
 
+function resolveTargetCapabilities(target) {
+  return resolveModelCapabilities({
+    modelId: target.upstreamModelId,
+    protocol: target.protocol,
+    routeId: target.routeId,
+    connectionType: target.connectionType,
+    capabilityMode: target.capabilityMode,
+  });
+}
+
+async function executeDecisionTool({ target, compiled, signal }) {
+  const caps = resolveTargetCapabilities(target);
+  const payload = buildProviderRequestPayload(target, compiled, caps);
+  const deadline = AbortSignal.timeout(NON_STREAM_CONNECT_TIMEOUT_MS);
+  const abort = signal ? AbortSignal.any([signal, deadline]) : deadline;
+  let opened;
+  try {
+    opened = await openUpstreamStreamWithFailover(
+      target, payload, abort, compiled.samplers.custom_include_headers,
+      { serverManagedTimeout: true },
+    );
+    const result = await opened.res.json();
+    return { args: readToolArguments(target.protocol, result, compiled.tool.name) };
+  } catch (error) {
+    // The transport reports both deadlines and user stops as AbortError.
+    abort.throwIfAborted();
+    throw error;
+  } finally {
+    if (opened) abort.removeEventListener('abort', opened.onExternalAbort);
+  }
+}
+
 async function executeTargetStream({
   target,
   compiled,
@@ -127,13 +167,7 @@ async function executeTargetStream({
   onProviderProgress,
   autoTitleEnabled = false,
 }) {
-  const caps = resolveModelCapabilities({
-    modelId: target.upstreamModelId,
-    protocol: target.protocol,
-    routeId: target.routeId,
-    connectionType: target.connectionType,
-    capabilityMode: target.capabilityMode,
-  });
+  const caps = resolveTargetCapabilities(target);
   const isCont = normalizedMode === 'continue';
 
   const toolDefinitions = toolRuntime.getDefinitions?.() || toolRuntime.registry.list();
@@ -476,6 +510,7 @@ async function executeTargetStream({
   let checkedReasoningLineCount = 0;
   let finalizedReasoningCheck = false;
   let stoppedByUser = false;
+  let incomplete = false;
   let notifiedGeneratingPhase = false;
   let caughtRefusal = null;
   let rpBypassConfirmed = false;
@@ -757,7 +792,7 @@ async function executeTargetStream({
     } else if (wait?.error) {
       // The retry controller distinguishes a timeout from Stop and keeps partial output.
       stoppedByUser = true;
-    } else if (streamErr.name === 'AbortError' || signal?.aborted) {
+    } else if (streamErr?.name === 'AbortError' || signal?.aborted) {
       stoppedByUser = true;
     } else if (streamErr?.upstreamRateLimit || (streamErr?.upstreamRequestBusy && !modelGeneratedText && !generatedReasoning)) {
       finalizePromptStatus('error');
@@ -776,6 +811,8 @@ async function executeTargetStream({
         throw offlineErr;
       }
       throw streamErr;
+    } else {
+      incomplete = true;
     }
   } finally {
     clearGateTimer();
@@ -790,6 +827,7 @@ async function executeTargetStream({
     if (signal) signal.removeEventListener('abort', forwardExternalAbort);
   }
 
+  stoppedByUser ||= Boolean(signal?.aborted && !caughtRefusal);
   if (!caughtRefusal && !stoppedByUser && refusalConfig.enabled && generatedReasoning) {
     caughtRefusal = detectRefusalInReasoningHeadings(generatedReasoning, {
       startLineIndex: Math.max(0, checkedReasoningLineCount - 1),
@@ -836,7 +874,8 @@ async function executeTargetStream({
     flushGateBufferNow();
   }
 
-  const finalStatusKey = wait?.error && !wait.stoppedByUser ? 'error' : stoppedByUser ? 'stopped' : 'finished';
+  const finalStatusKey = wait?.error && !wait.stoppedByUser ? 'error'
+    : stoppedByUser ? 'stopped' : incomplete ? 'error' : 'finished';
   finalizePromptStatus(finalStatusKey);
 
   const genFinishedIso = new Date().toISOString();
@@ -847,6 +886,7 @@ async function executeTargetStream({
   return {
     abortedBeforeStart: false,
     stoppedByUser,
+    incomplete,
     generatedText,
     generatedReasoning,
     agentActivity: toolRuntime.isAssistantAgent ? normalizeAgentActivity(toolRuntime.agentState) : null,

@@ -17,6 +17,8 @@ import {
   updateApiHubModelGroup,
   deleteApiHubModelGroup,
 } from '@core/api/apiHubApi.js';
+import { decisionApi } from '@core/api/decisionApi.js';
+import { decisionState } from '@core/chats/decisionContract.js';
 
 const API_HUB_CACHE_KEY = 'nexustavern_api_hub_cache_v1';
 
@@ -48,11 +50,13 @@ function writeCachedApiHubState(state) {
  */
 export function useApiHubWorkspace({ onModelError } = {}) {
   const [apiHubState, setApiHubStateRaw] = useState(() => readCachedApiHubState());
-  const [apiModalOpen, setApiModalOpen] = useState(false);
+  const [apiModalTab, setApiModalTab] = useState(null);
+  const [decisionConnectionId, setDecisionConnectionId] = useState('');
 
   const setApiHubState = useCallback((nextVal) => {
     setApiHubStateRaw((prev) => {
       const resolved = typeof nextVal === 'function' ? nextVal(prev) : nextVal;
+      if (resolved === prev) return prev;
       if (resolved && Array.isArray(resolved.connections)) {
         writeCachedApiHubState(resolved);
       }
@@ -208,7 +212,18 @@ export function useApiHubWorkspace({ onModelError } = {}) {
     [applyHubResponse],
   );
 
-  const handleClickModelBadge = useCallback(() => setApiModalOpen(true), []);
+  const handleClickModelBadge = useCallback((tab = 'custom_endpoint', id = '') => {
+    setDecisionConnectionId(tab === 'decisions' ? id : '');
+    setApiModalTab(tab);
+  }, []);
+
+  const setDecisionState = useCallback((state) => {
+    setApiHubState((hub) => ({ ...hub, ...decisionState(state) }));
+  }, [setApiHubState]);
+
+  const handleSelectDecisionConnection = useCallback(async (id) => {
+    setDecisionState(await decisionApi.select(id));
+  }, [setDecisionState]);
 
   const handleCreateHubModelGroup = useCallback(
     async (connectionId, payload) => {
@@ -237,11 +252,6 @@ export function useApiHubWorkspace({ onModelError } = {}) {
     [applyHubResponse],
   );
 
-  const selectedModelLabel =
-    apiHubState?.activeModelName && apiHubState.activeModelName !== 'Select Model'
-      ? apiHubState.activeModelName
-      : 'Add Connection';
-
   const activeModelMeta = useMemo(() => {
     const activeHubConnObj =
       (apiHubState?.connections || []).find(
@@ -252,6 +262,9 @@ export function useApiHubWorkspace({ onModelError } = {}) {
     const activeHubModelObj =
       (activeHubConnObj.models || []).find((m) => m.id === rawModelId) || null;
     return {
+      groupLabel: activeHubConnObj.modelGroups?.find(
+        (group) => group.id === apiHubState?.activeModelGroupId,
+      )?.label || '',
       modelId: activeHubModelObj?.upstreamModelId || rawModelId || '',
       rawModelId,
       upstreamModelId: activeHubModelObj?.upstreamModelId || rawModelId || '',
@@ -271,9 +284,13 @@ export function useApiHubWorkspace({ onModelError } = {}) {
   return {
     apiHubState,
     setApiHubState,
-    apiModalOpen,
-    setApiModalOpen,
-    selectedModelLabel,
+    apiModalTab,
+    setApiModalTab,
+    decisionConnectionId,
+    setDecisionState,
+    handleSelectDecisionConnection,
+    selectedModelLabel: activeModelMeta?.groupLabel || (activeModelMeta?.modelId
+      ? activeModelMeta.modelName || activeModelMeta.modelId : ''),
     activeModelMeta,
     applyHubResponse,
     handleSelectHubModel,

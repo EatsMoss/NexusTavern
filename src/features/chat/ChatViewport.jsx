@@ -59,6 +59,10 @@ import {
   CHAT_EDGE_TOP_FADE_PX,
   computeCardEdgeMaskCss,
 } from '@core/customization/chatEdgeFadeMath.js';
+import { useEphemeralPrompts } from './ephemeral-prompts/ephemeralPromptsStore.js';
+import {
+  EphemeralPromptsTab, InlinePrompts,
+} from './ephemeral-prompts/EphemeralPromptsPanel.jsx';
 import { useConsoleStream } from './useConsoleStream.js';
 import { useChatMessageTimeline } from './useChatMessageTimeline.js';
 import { useMessageStructureMotion } from './useMessageStructureMotion.js';
@@ -69,6 +73,8 @@ import { ChatComposer } from './ChatComposer.jsx';
 import { ChatScrollDate } from './ChatScrollDate.jsx';
 import { useChatPortraitScale } from './useChatPortraitScale.js';
 import './ChatViewport.css';
+
+const EMPTY_CHAT_STATS = {};
 
 const LazyTimelineTree = lazy(() =>
   import('@ui/organisms/TimelineTree/TimelineTree.jsx').then((m) => ({
@@ -122,7 +128,7 @@ export function ChatViewport({
   chatFiles = [],
   onSelectChatFile,
   activeChatFile = '',
-  chatMetaStats = {},
+  chatMetaStats = EMPTY_CHAT_STATS,
   loadingChat = false,
   loadingOlderMessages = false,
   onLoadOlderMessages,
@@ -154,6 +160,9 @@ export function ChatViewport({
   modelLabel = 'No Model Selected',
   onClickModelBadge,
   hubConnections = [],
+  decisionConnections,
+  activeDecisionConnectionId,
+  onSelectDecisionConnection,
   activeProviderId = '',
   activeModelId = '',
   activeModelGroupId = '',
@@ -236,6 +245,14 @@ export function ChatViewport({
   onOpenIntros,
 }) {
   const { isMobile } = useViewport();
+  const characterAvatar =
+    !isDemoCard && hasActiveCharacter && !switchingCharacter
+      ? activeCharacter?.id || ''
+      : '';
+  const { key: promptKey, state: promptState, rows, end } = useEphemeralPrompts(
+    characterAvatar, activeChatFile, messages,
+  );
+
   const localDay = useLocalDay();
   const messageDaySeparators = useMemo(
     () => buildMessageDaySeparators(messages, new Date(localDay)),
@@ -2274,6 +2291,7 @@ export function ChatViewport({
               {messageDaySeparators[idx] && (
                 <DateSeparator {...messageDaySeparators[idx]} className="bb-chat-viewport__day-separator" />
               )}
+              <InlinePrompts rows={rows.get(resolvedIdx)} />
               {cardElement}
               {normalizedMessage.index === 0 && !normalizedMessage.isUser &&
                 previousChatReturn?.cardId === timelineAvatar &&
@@ -2297,6 +2315,7 @@ export function ChatViewport({
           );
         })
         )}
+        <InlinePrompts rows={rows.get(end)} />
         </div>
         </div>
 
@@ -2405,6 +2424,9 @@ export function ChatViewport({
             </div>
           </div>
         )}
+      {!loadingChat && characterAvatar && activeChatFile && (
+        <EphemeralPromptsTab key={promptKey} state={promptState} />
+      )}
       <ChatComposer
         ref={resolvedComposerRef}
         hasActiveCharacter={hasActiveCharacter}
@@ -2443,6 +2465,9 @@ export function ChatViewport({
         onStopGeneration={onStopGeneration}
         modelLabel={modelLabel}
         hubConnections={hubConnections}
+        decisionConnections={decisionConnections}
+        activeDecisionConnectionId={activeDecisionConnectionId}
+        onSelectDecisionConnection={onSelectDecisionConnection}
         hubCustomFamilies={hubCustomFamilies}
         activeProviderId={activeProviderId}
         activeModelId={activeModelId}

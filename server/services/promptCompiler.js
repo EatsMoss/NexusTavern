@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import { resolveGlobalGenerationSettings } from './generationSettingsStore.js';
 import { buildLoreRetrievalDiagnostics } from '../../src/core/lore/retrievalDiagnostics.js';
 import { resolveWebSearchMode } from '../../src/core/tools/webMode.js';
 import { canonicalPromptContribution } from '../../src/core/plugins/contributionContracts.js';
@@ -9,6 +8,7 @@ import { readNewChatPrompt } from '../../src/core/presets/promptUtilities.js';
 import { resolvePromptTokenBudget } from '../../src/core/presets/promptTokenBudget.js';
 import { isComfyImageMessage, resolvePromptAttachments } from './promptAttachments.js';
 import path from 'node:path';
+import { promptGap } from '../../src/core/chats/ephemeralPrompts.js';
 import { getFullCharacterCard, readUserSettings } from './cardStore.js';
 import { getGroupById } from './groupStore.js';
 import {
@@ -30,12 +30,9 @@ import {
   resolveStAssetDiskPath,
 } from './chatStore.js';
 import {
-  getPresetByName,
-  getConnectionAndPresetSettings,
-  ST_DEFAULT_SYSTEM_PROMPTS,
+  getConnectionAndPresetSettings, getPresetByName, resolveChatPreset,
 } from './presetStore.js';
 import { getApiHubState } from './apiHubStore.js';
-import { readSession } from './sessionStore.js';
 import {
   estimateTokens,
   resolveMacros,
@@ -426,6 +423,7 @@ export function compileChatPrompt(options = {}) {
     protocol: targetModel?.protocol || activeModelObj?.protocol || 'openai',
     customFamilies: Array.isArray(hubState.customFamilies) ? hubState.customFamilies : [],
   };
+
   const presetSettings = getConnectionAndPresetSettings();
   const recapConfig = recapOverride
     ? normalizeRecapConfig(recapOverride)
@@ -553,30 +551,8 @@ export function compileChatPrompt(options = {}) {
   const charName = String(card.nickname || card.name || 'Character').trim();
   const userName = persona.userName;
 
-  const activePresetName = presetSettings.activePresets?.openai || 'Default';
-  const diskPreset = getPresetByName('openai', activePresetName);
-  const sessionDraft =
-    !presetOverride
-      ? (() => {
-          const draft = readSession()?.presetDraft;
-          return draft &&
-            draft.category === 'openai' &&
-            draft.presetName === activePresetName
-            ? draft
-            : null;
-        })()
-      : null;
-  const effectiveOverride = presetOverride || sessionDraft;
-  const oaiData = {
-    ...(diskPreset?.data || {}),
-    ...(effectiveOverride?.data || {}),
-    ...resolveGlobalGenerationSettings(settings, diskPreset),
-  };
-  const orderedPrompts = Array.isArray(effectiveOverride?.orderedPrompts)
-    ? effectiveOverride.orderedPrompts
-    : Array.isArray(diskPreset?.orderedPrompts) && diskPreset.orderedPrompts.length > 0
-      ? diskPreset.orderedPrompts
-      : ST_DEFAULT_SYSTEM_PROMPTS.map((p) => ({ ...p, enabled: true }));
+  const { activePresetName, oaiData, orderedPrompts } =
+    resolveChatPreset(presetOverride, settings, presetSettings);
 
   const { maxContext, maxTokens, tokenBudget } = resolvePromptTokenBudget(oaiData);
 
@@ -979,6 +955,12 @@ export function compileChatPrompt(options = {}) {
           });
         }
       }
+      continue;
+    }
+
+    if (id === 'ephemeralPrompt') {
+      pushRelativeOrDepth(p, bucket, { role: itemRole, content: p.content,
+        label: p.name, source: id });
       continue;
     }
 
@@ -1386,6 +1368,13 @@ export function compileChatPrompt(options = {}) {
       ? preHistoryMessages.filter((m) => m.source !== 'dialogueExamples')
       : preHistoryMessages;
 
+  const historyLength = seenChatHistoryMarker ? historySegment.length : 0;
+  for (const entry of depthInjections) {
+    if (entry.source === 'ephemeralPrompt') {
+      entry.injection_depth = historyLength - promptGap(entry.injection_depth, historyLength);
+    }
+  }
+
   // Sort @Depth injections: deepest first; same depth sorted by ascending order
   const sortedDepth = [...depthInjections].sort((a, b) => {
     const da = Number(a.injection_depth ?? 4);
@@ -1461,7 +1450,9 @@ export function compileChatPrompt(options = {}) {
 
   let compiledMessages = [
     ...effectivePreHistory,
-    ...(seenChatHistoryMarker ? historyWithDepth : []),
+    ...(seenChatHistoryMarker
+      ? historyWithDepth
+      : historyWithDepth.filter((m) => m.source === 'ephemeralPrompt')),
     ...postHistoryMessages,
   ];
   compiledMessages = applyApplicationToolInstructions(

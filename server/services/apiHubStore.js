@@ -6,6 +6,7 @@ import { readStoredJson, StoredDataError } from '../utils/storedJson.js';
 import { withFileMutation } from '../utils/fileMutation.js';
 import { backupFileSync } from '../utils/fileBackup.js';
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
+import { decisionState } from '../../src/core/chats/decisionContract.js';
 import { readUserSettings, writeUserSettings, withUserSettingsLock } from './cardStore.js';
 import {
   readRawSecretsServerOnly,
@@ -377,6 +378,12 @@ export function readApiHubStore() {
 
   {
     const parsed = readStoredJson(API_HUB_FILE_PATH);
+    if (parsed.decisionConnections !== undefined &&
+        (!Array.isArray(parsed.decisionConnections) ||
+         parsed.decisionConnections.some((item) =>
+           !item || typeof item !== 'object' || Array.isArray(item)))) {
+      throw new StoredDataError('API Hub decision connections');
+    }
     if (Number(parsed.version) > 3) throw new StoredDataError('unsupported API Hub JSON version');
     if (Number(parsed.version) < 2 || !Array.isArray(parsed.connections)) {
       if (Number(parsed.version) >= 2) throw new StoredDataError('API Hub JSON');
@@ -390,6 +397,8 @@ export function readApiHubStore() {
       activeConnectionId: String(parsed.activeConnectionId || ''),
       activeModelId: String(parsed.activeModelId || ''),
       customFamilies: Array.isArray(parsed.customFamilies) ? parsed.customFamilies : [],
+      decisionConnections: parsed.decisionConnections ?? [],
+      activeDecisionConnectionId: String(parsed.activeDecisionConnectionId || ''),
       connections: parsed.connections.map(normalizeStoredConnection).filter(Boolean),
     };
   }
@@ -400,6 +409,15 @@ async function writeApiHubStore(storeObj) {
   const previous = readStoredJson(API_HUB_FILE_PATH);
   if (Number(previous.version || 0) < 3) backupFileSync(API_HUB_FILE_PATH, { force: true });
   await writeFileAtomic(API_HUB_FILE_PATH, JSON.stringify(storeObj, null, 2), 'utf8');
+}
+
+export function updateApiHubStore(change) {
+  return withFileMutation(API_HUB_FILE_PATH, async () => {
+    const current = readApiHubStore();
+    const next = { ...current, ...await change(current) };
+    await writeApiHubStore(next);
+    return next;
+  });
 }
 
 /** Background generations merge only changed key fields into current state. */
@@ -950,6 +968,7 @@ export function getApiHubState() {
     activeModelGroupId: activeConnection?.activeModelGroupId || '',
     activeModelGroup,
     connections,
+    ...decisionState(store),
     providers: connections,
     quickGroups,
     customFamilies: Array.isArray(store.customFamilies) ? store.customFamilies : [],

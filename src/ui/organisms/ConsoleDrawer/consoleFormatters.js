@@ -1,3 +1,5 @@
+import { formatDecisionDetails } from '../../../core/chats/decisionContract.js';
+
 export const CONSOLE_FILTERS = [
   { id: 'all', label: 'All' },
   { id: 'prompt', label: 'Prompts' },
@@ -15,7 +17,8 @@ export function resolveEntryCategoryMeta(entry) {
     return { key: 'error', badge: 'ERROR', icon: 'errorCircle' };
   }
   if (cat === 'prompt') {
-    return { key: 'prompt', badge: 'PROMPT', icon: 'fileCode' };
+    const badge = entry.details?.mode === 'decision' ? 'DECISION' : 'PROMPT';
+    return { key: 'prompt', badge, icon: 'fileCode' };
   }
   if (cat === 'output') {
     return {
@@ -88,6 +91,7 @@ export function matchesConsoleQuery(entry, rawQuery = '') {
         haystacks.push(m.role, m.name, m.content);
       }
     }
+    if (d.decision) haystacks.push(formatDecisionDetails(d.decision));
     if (d.errorBody) {
       haystacks.push(JSON.stringify(d.errorBody));
     }
@@ -96,6 +100,7 @@ export function matchesConsoleQuery(entry, rawQuery = '') {
   return haystacks.some((item) => item && String(item).toLowerCase().includes(q));
 }
 
+// Prefer wire values over compiled settings, even under Gemini aliases.
 export function buildConsoleSamplerPairs(details = {}) {
   const wireSamplers =
     details?.wireSamplers && typeof details.wireSamplers === 'object'
@@ -199,7 +204,7 @@ function appendFooterForClipboard(lines, d, fallbackStatusText) {
       lines.push(`    ${k}: ${formatSamplerVal(v)}`);
     }
   }
-  lines.push(`  System Prompt: ${systemPromptLabel}`);
+  if (d.mode !== 'decision') lines.push(`  System Prompt: ${systemPromptLabel}`);
   lines.push(`  Streaming: ${streamingLabel}`);
   if (statusText) {
     lines.push('');
@@ -225,7 +230,16 @@ export function formatEntryForClipboard(entry) {
   }
 
   const d = entry.details;
-  if (entry.category === 'prompt' && d) {
+  if (d?.mode === 'decision') {
+    if (entry.category === 'prompt') {
+      lines.push(`  Endpoint: POST ${d.endpoint} (${d.protocol})`);
+      lines.push(`  Context : Connection="${d.decisionConnection}"`);
+    } else {
+      lines.push(`  Metrics : Status=${d.status} • Duration=${d.durationMs}ms`);
+    }
+    if (d.decision) lines.push(formatDecisionDetails(d.decision));
+    appendFooterForClipboard(lines, d);
+  } else if (entry.category === 'prompt' && d) {
     lines.push(`  Endpoint: POST ${d.endpoint || ''} (${d.protocol || 'openai'})`);
     lines.push(
       `  Context : Character="${d.character || ''}" • Persona="${d.user || ''}" • Preset="${d.presetName || ''}"`,
