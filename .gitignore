@@ -39,3 +39,6 @@ data/default-user/*/*
 .idea/
 .DS_Store
 Thumbs.db
+
+flake.nix
+flake.lock
