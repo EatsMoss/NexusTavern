@@ -10,15 +10,39 @@ function workerBootstrap(createClient, parseMessage, loadModule) {
     const { source, channel } = event.data;
     const port = event.ports[0];
     const client = createClient({ port, channel, parseMessage });
+    const controller = new AbortController();
+    const disposers = [];
+    const runDispose = () => {
+      if (controller.signal.aborted) return;
+      controller.abort();
+      client.close();
+      for (const dispose of disposers.reverse()) {
+        try { Promise.resolve(dispose()).catch(() => {}); } catch { /* Best effort only. */ }
+      }
+    };
+    globalThis.addEventListener('message', (msg) => { if (msg.data === 'stop') runDispose(); });
     timer(() => sendControl('heartbeat'), 250);
     const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
     try {
       const module = await loadModule(url);
       if (typeof module.activate !== 'function') throw new Error('PLUGIN_ADAPTER_INVALID');
+      const api = Object.freeze({
+        ...client.api,
+        signal: controller.signal,
+        onDispose(callback) {
+          if (typeof callback !== 'function' || disposers.length >= 128 || controller.signal.aborted) {
+            throw new Error('PLUGIN_DISPOSER_INVALID');
+          }
+          disposers.push(callback);
+        },
+      });
       // Forced removal cannot guarantee untrusted cleanup; only the host owns session termination.
-      await module.activate(client.api);
+      await module.activate(api);
       sendControl('active');
-    } catch { sendControl('failed'); }
+    } catch (error) {
+      console.error('[Bookbound Plugin Worker]', error);
+      sendControl('failed');
+    }
     finally { URL.revokeObjectURL(url); }
   }, { once: true });
 }

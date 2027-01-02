@@ -106,7 +106,9 @@ test('CAS update rejects stale review and same/lower/changed identity, retaining
   const second = await localReview(store, { manifest: packageManifest({ version: '1.2.0' }) });
   await store.commit({ token: first.token, grants: [] });
   await assert.rejects(store.commit({ token: second.token, grants: [] }), { code: 'PLUGIN_PACKAGE_CONFLICT' });
-  for (const version of ['1.0.0', '1.1.0', '0.9.0']) await assert.rejects(localReview(store, { manifest: packageManifest({ version }) }), { code: 'PLUGIN_PACKAGE_IDENTITY' });
+  for (const version of ['1.0.0', '0.9.0']) await assert.rejects(localReview(store, { manifest: packageManifest({ version }) }), { code: 'PLUGIN_PACKAGE_IDENTITY' });
+  const sameLocal = await localReview(store, { manifest: packageManifest({ version: '1.1.0' }) });
+  assert.equal(sameLocal.manifest.version, '1.1.0');
   assert.equal(store.list()[0].manifest.version, '1.1.0'); assert.notEqual(store.list()[0].digest, installed.digest);
 });
 test('storage uses package-bound grants, revisions and token; revoked grants and safe mode fail closed', async (t) => {

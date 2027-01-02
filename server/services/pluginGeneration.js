@@ -101,15 +101,13 @@ export function createPluginGenerationService({ authorizeRuntime, targets = list
       if (!selected) generationFail('PLUGIN_GENERATION_NO_CONNECTION');
       const inputBytes = new TextEncoder().encode(JSON.stringify(request)).length;
       if (retainedBytes + inputBytes > PLUGIN_GENERATION_RETAINED_MAX_BYTES) generationFail('PLUGIN_GENERATION_LIMIT');
+      const approval = automatic ? (packages ? packages.getConsents(id).generationTarget : approvals.get(id)) : null;
+      const autoApproved = Boolean(automatic && approval && approval.connectionId === selected.connectionId && approval.modelId === selected.modelId);
       const task = { id: randomUUID(), pluginId: id, token, original: request, request: { ...request,
         connectionId: selected.connectionId, modelId: selected.modelId }, targets: choices, status: 'awaiting-consent',
-        controller: new AbortController(), chunks: [], bytes: 0, retainedBytes: inputBytes, created: now(), automatic };
-      if (automatic) {
-        const approval = packages ? packages.getConsents(id).generationTarget : approvals.get(id);
-        if (!approval || approval.connectionId !== selected.connectionId || approval.modelId !== selected.modelId) generationFail('PLUGIN_GENERATION_DENIED');
-      }
+        controller: new AbortController(), chunks: [], bytes: 0, retainedBytes: inputBytes, created: now(), automatic: autoApproved };
       tasks.set(task.id, task); retainedBytes += inputBytes;
-      if (automatic) try { dispatch(task); } catch (error) {
+      if (autoApproved) try { dispatch(task); } catch (error) {
         tasks.delete(task.id); retainedBytes -= inputBytes; throw error;
       }
       return { task: snapshot(task), targets: choices, selected };

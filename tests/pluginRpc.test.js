@@ -190,12 +190,13 @@ test('new instance binding cannot revive old ports and closed transport drops la
 });
 
 test('RPC adapters enforce configured ceilings and never serialize arbitrary owner errors', async (t) => {
-  for (const options of [{ maxPending: 0 }, { maxPending: 33 }, { maxRequestsPerSecond: 257 }, { maxRequests: 1_000_001 }]) {
+  for (const options of [{ maxPending: 0 }, { maxPending: 129 }, { maxRequestsPerSecond: 1025 }, { maxRequests: Number.MAX_SAFE_INTEGER + 1 }]) {
     const { port1, port2 } = new MessageChannel();
-    assert.throws(() => createPluginRpcBroker({ ...options, port: port1, channel,
-      context: { signal: new AbortController().signal, context: { getSelectedChat() {} },
-        events: { subscribeSelectedChat() {} }, commands: { stopSelectedChatGeneration() {} } } }), TypeError);
-    port1.close(); port2.close();
+    try {
+      assert.throws(() => createPluginRpcBroker({ ...options, port: port1, channel,
+        context: { signal: new AbortController().signal, context: { getSelectedChat() {} },
+          events: { subscribeSelectedChat() {} }, commands: { stopSelectedChatGeneration() {} } } }), TypeError);
+    } finally { port1.close(); port2.close(); }
   }
   const { port } = await setup(t, { chatContext: {
     getSelection: () => ({ revision: 1, cardId: 'Fixture.json', chatFile: 'first.jsonl' }),

@@ -14,8 +14,8 @@ export function createPluginHistoryWrites({ authorizeRuntime, resolve = resolveC
   return Object.freeze({
     async review(id, token, target, request) {
       authorize(id, token); sweep();
-      if (reviews.size >= 32 || !request || Object.keys(request).sort().join(',') !== 'messageId,revision,text'
-        || typeof request.messageId !== 'string' || typeof request.text !== 'string' || Buffer.byteLength(request.text) > 6 * 1024
+      if (reviews.size >= 64 || !request || Object.keys(request).sort().join(',') !== 'messageId,revision,text'
+        || typeof request.messageId !== 'string' || typeof request.text !== 'string' || Buffer.byteLength(request.text) > 256 * 1024
         || !/^[a-f0-9]{64}$/.test(request.revision)
         || !target || Object.keys(target).sort().join(',') !== 'cardId,chatFile') fail('PLUGIN_HISTORY_INVALID');
       const { filePath } = resolve(target.cardId, target.chatFile, false);
@@ -25,14 +25,14 @@ export function createPluginHistoryWrites({ authorizeRuntime, resolve = resolveC
         const index = parsed.messages.findIndex((message) => message.extra?.nexustavern?.messageId === request.messageId);
         if (index < 0) fail('PLUGIN_HISTORY_STALE');
         const reviewId = randomUUID(); const before = parsed.messages[index].mes || '';
-        if (Buffer.byteLength(before) > 6 * 1024) fail('PLUGIN_HISTORY_LIMIT');
+        if (Buffer.byteLength(before) > 256 * 1024) fail('PLUGIN_HISTORY_LIMIT');
         reviews.set(reviewId, { id, token, filePath, request: structuredClone(request), index, expires: now() + 300_000 });
         return { id: reviewId, before, after: request.text, revision: request.revision };
       });
     },
     async commit(id, token, reviewId) {
       authorize(id, token); sweep(); const review = reviews.get(reviewId);
-      if (undos.size >= 32) fail('PLUGIN_HISTORY_LIMIT');
+      while (undos.size >= 64) undos.delete(undos.keys().next().value);
       if (!review || review.id !== id || review.token !== token) fail('PLUGIN_HISTORY_DENIED');
       return lock(review.filePath, async () => {
         authorize(id, token); const parsed = read(review.filePath);
