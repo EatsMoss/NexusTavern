@@ -1,7 +1,7 @@
 import { buildPromptTree, buildAssistantPrefillPrompt, computeTotalPromptTokens, resolvePromptEditorTarget, buildExtensionPromptConfigPatch } from '@core/presets/promptGroupsModel.js';
 import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { useViewport } from '@core/hooks/useViewport.js';
-import { isDemoCardId } from '@core/cards/cardsApi.js';
+import { fetchCharacterCard, isDemoCardId } from '@core/cards/cardsApi.js';
 import { resolveScenarioFolderName } from '@core/media/mediaModel.js';
 import { readCachedUiState } from '@core/session/sessionApi.js';
 import { resolveLeftPageOpen } from '@core/session/workspaceNavigation.js';
@@ -56,6 +56,7 @@ import { usePluginManager } from './usePluginManager.js';
 import { buildCharacterSheetSharedProps } from './buildCharacterSheetSharedProps.js';
 import { LeftTomeContent } from './LeftTomeContent.jsx';
 import { RightTomeContent } from './RightTomeContent.jsx';
+import { TopBarChatPopover } from '@features/groups/TopBarChatPopover.jsx';
 import { CenterWorkspaceSheets } from './CenterWorkspaceSheets.jsx';
 import { AppShellOverlays } from './AppShellOverlays.jsx';
 import { SettingsWorkspace } from './SettingsWorkspace.jsx';
@@ -250,6 +251,8 @@ export function AppShell({
   const chatStreamRef = useRef(null);
   const [timelinesOpen, setTimelinesOpen] = useState(() => Boolean(initialUi.timelinesOpen));
   const [consoleOpen, setConsoleOpen] = useState(false);
+  const [topBarPopoverOpen, setTopBarPopoverOpen] = useState(false);
+  const [inspectedGroupMemberId, setInspectedGroupMemberId] = useState('');
 
   const loadCardsAndPersonasRef = useRef(null);
   const presetBridgeRef = useRef({
@@ -395,6 +398,68 @@ export function AppShell({
     setActiveSheetScreen('definitions');
   }, [characterWs.selectedCardId]);
 
+  useEffect(() => {
+    const onHoverOpen = () => setTopBarPopoverOpen(true);
+    window.addEventListener('nexustavern:topbar-group-hover-open', onHoverOpen);
+    return () => window.removeEventListener('nexustavern:topbar-group-hover-open', onHoverOpen);
+  }, []);
+
+  const activeGroupParticipantIds = useMemo(() => {
+    const grp = characterWs.activeGroup;
+    if (!characterWs.isGroupSelected || !grp) return [];
+    const list = [];
+    const seen = new Set();
+    const scenarioId = String(grp.scenarioCard || '').trim();
+    if (scenarioId) {
+      seen.add(scenarioId);
+      list.push(scenarioId);
+    }
+    for (const m of Array.isArray(grp.members) ? grp.members : []) {
+      if (m && !seen.has(m)) {
+        seen.add(m);
+        list.push(m);
+      }
+    }
+    return list;
+  }, [characterWs.isGroupSelected, characterWs.activeGroup]);
+
+  useEffect(() => {
+    if (!characterWs.isGroupSelected) {
+      setInspectedGroupMemberId('');
+      return;
+    }
+    setInspectedGroupMemberId((prev) =>
+      prev && activeGroupParticipantIds.includes(prev)
+        ? prev
+        : activeGroupParticipantIds[0] || '',
+    );
+  }, [characterWs.isGroupSelected, characterWs.activeGroup?.id, activeGroupParticipantIds]);
+
+  const { commitLoadedActiveCard } = characterWs;
+  const activeCardFullAvatar = characterWs.activeCardFull?.avatar || '';
+  useEffect(() => {
+    if (!characterWs.isGroupSelected || !inspectedGroupMemberId) return undefined;
+    if (activeCardFullAvatar === inspectedGroupMemberId) return undefined;
+    let cancelled = false;
+    fetchCharacterCard(inspectedGroupMemberId)
+      .then((full) => {
+        if (!cancelled && full) {
+          commitLoadedActiveCard(full, { resetIntroState: true });
+        }
+      })
+      .catch(() => {
+        // ignore missing member card
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    characterWs.isGroupSelected,
+    inspectedGroupMemberId,
+    activeCardFullAvatar,
+    commitLoadedActiveCard,
+  ]);
+
   loadCardsAndPersonasRef.current = characterWs.loadCardsAndPersonas;
 
   const personasWs = usePersonasWorkspace({
@@ -446,6 +511,8 @@ export function AppShell({
 
   const worldsWs = useWorldsWorkspace({
     onSyncAvailableWorlds: characterWs.setWorlds,
+    ensureSessionPromise: boot.ensureSessionPromise,
+    queueSessionPatch: boot.queueSessionPatch,
     runWithWorkspaceUnsavedGuard,
     pushToast: ({ message, tone = 'info' }) => pushToast({ variant: tone, message }),
   });
@@ -727,6 +794,7 @@ export function AppShell({
 
   const { handlePatchConfig: handlePatchRecapConfig } = messageRecap;
   const { handlePatchConfig: handlePatchAutoTitleConfig } = autoTitle;
+  const { handleUpdateActiveGroup } = characterWs;
   const { handleSaveEditedPromptInDoc } = presets;
   const extensionPromptContributions = useExtensionPromptSnapshot({ characterWs, chat, presets, apiHub,
     enabled: leftTab === 'aiconfig' || rightTab === 'aiconfig' });
@@ -740,8 +808,12 @@ export function AppShell({
       handlePatchAutoTitleConfig(extPatch.patch, { immediate: true });
       return;
     }
+    if (extPatch?.extensionId === 'group-chat') {
+      handleUpdateActiveGroup?.(extPatch.patch);
+      return;
+    }
     handleSaveEditedPromptInDoc(updatedPrompt);
-  }, [handlePatchRecapConfig, handlePatchAutoTitleConfig, handleSaveEditedPromptInDoc]);
+  }, [handlePatchRecapConfig, handlePatchAutoTitleConfig, handleUpdateActiveGroup, handleSaveEditedPromptInDoc]);
   const { chatHistoryTokenBreakdown, promptTokenContext: basePromptTokenContext, lorebookTokens } = usePromptTokenTelemetry({
     hasActiveCharacter: characterWs.hasActiveCharacter,
     committedChatCardId: chat.committedChatCardId,
@@ -760,24 +832,59 @@ export function AppShell({
     activeModelMeta: apiHub.activeModelMeta,
   });
   const promptTokenContext = useMemo(() => ({ ...basePromptTokenContext,
+    activeGroup: characterWs.activeGroup || null,
     extensionPromptContributions, extensionPromptData: presets.activeOpenaiDoc?.data,
     extensionPromptMetadata: Object.fromEntries((pluginManager.snapshot?.entries || []).map((entry) =>
       [entry.id, { name: entry.manifest?.name || entry.name, icon: entry.icon || 'puzzle' }])),
     onSaveExtensionPrompt: handleSavePromptWithContext,
-  }), [basePromptTokenContext, extensionPromptContributions, presets.activeOpenaiDoc?.data,
+  }), [basePromptTokenContext, characterWs.activeGroup, extensionPromptContributions, presets.activeOpenaiDoc?.data,
     pluginManager.snapshot?.entries, handleSavePromptWithContext]);
 
   const topBarParticipants = [
-    ...(characterWs.hasActiveCharacter
-      ? [
-          {
-            id: `character-${characterWs.selectedCardId || 'active'}`,
-            name: characterWs.activeCharacter.name || 'Character',
-            avatarUrl: chat.activeCharacterAvatarUrl,
-            initials: characterWs.activeCharacter.initials || 'CH',
-          },
-        ]
-      : []),
+    ...(characterWs.isGroupSelected && characterWs.activeGroup
+      ? (() => {
+          const cardMap = new Map();
+          for (const c of characterWs.cards || []) {
+            if (c?.id) cardMap.set(c.id, c);
+            if (c?.avatar) cardMap.set(c.avatar, c);
+          }
+          const disabledSet = new Set(characterWs.activeGroup.disabledMembers || []);
+          const list = [];
+          if (characterWs.activeGroup.scenarioCard) {
+            const sc = cardMap.get(characterWs.activeGroup.scenarioCard);
+            const scName = sc?.name || characterWs.activeGroup.scenarioCard.replace(/\.[^.]+$/, '');
+            list.push({
+              id: `group-scenario-${characterWs.activeGroup.scenarioCard}`,
+              name: scName,
+              title: `Scenario: ${scName}`,
+              avatarUrl: sc?.thumbnailUrl || sc?.avatarUrl || characterWs.activeGroup.scenarioThumbnailUrl || null,
+              initials: String(scName).trim().slice(0, 2).toUpperCase() || 'SC',
+            });
+          }
+          for (const avatar of characterWs.activeGroup.members || []) {
+            if (disabledSet.has(avatar)) continue;
+            const c = cardMap.get(avatar);
+            const name = c?.name || avatar.replace(/\.[^.]+$/, '');
+            list.push({
+              id: `group-member-${avatar}`,
+              name,
+              title: name,
+              avatarUrl: c?.thumbnailUrl || c?.avatarUrl || null,
+              initials: String(name).trim().slice(0, 2).toUpperCase() || 'CH',
+            });
+          }
+          return list;
+        })()
+      : characterWs.hasActiveCharacter
+        ? [
+            {
+              id: `character-${characterWs.selectedCardId || 'active'}`,
+              name: characterWs.activeCharacter.name || 'Character',
+              avatarUrl: chat.activeCharacterAvatarUrl,
+              initials: characterWs.activeCharacter.initials || 'CH',
+            },
+          ]
+        : []),
     {
       id: `persona-${personasWs.activePersonaAvatar || personasWs.personaName || 'user'}`,
       kind: 'persona',
@@ -1089,6 +1196,30 @@ export function AppShell({
     onContinueLastRp: () => handleExitAssistantMode({ openRight: true }),
     onOpenLorebookFromAssistant: handleOpenLorebookFromAssistant,
     onOpenSettingsFromAssistant: handleOpenSettingsFromAssistant,
+    onOpenIntros: () => {
+      setActiveSheetScreen('definitions');
+      if (characterWs.isGroupSelected) {
+        const scenarioId = String(characterWs.activeGroup?.scenarioCard || '').trim();
+        if (scenarioId) {
+          setInspectedGroupMemberId(scenarioId);
+          setActiveSheetTab('intros');
+          setRightTab('selected');
+          setRightOpen(true);
+          if (layoutMode === 'compact') {
+            mobileNav.navigateMobileTab('card');
+          }
+          return;
+        }
+        setTopBarPopoverOpen(true);
+        return;
+      }
+      setActiveSheetTab('intros');
+      setRightTab('selected');
+      setRightOpen(true);
+      if (layoutMode === 'compact') {
+        mobileNav.navigateMobileTab('card');
+      }
+    },
     displayTransform,
     pluginMessageActions,
     viewMode,
@@ -1125,6 +1256,51 @@ export function AppShell({
     bootSplashActive: Boolean(boot.bootSplashOpen && !boot.bootSplashExiting),
   };
 
+  const resolvedTopBarChatTitle = isDemoCardId(characterWs.selectedCardId)
+    ? characterWs.hasActiveCharacter
+      ? characterWs.activeCharacter.name
+      : 'NexusTavern'
+    : chat.committedChatCardId === characterWs.selectedCardId
+      ? chat.activeChatDisplayTitle ||
+        chat.activeChatFile ||
+        (characterWs.hasActiveCharacter ? characterWs.activeCharacter.name : 'NexusTavern')
+      : chat.committedChatCardId
+        ? chat.activeChatDisplayTitle ||
+          chat.activeChatFile ||
+          chat.committedCharacterObj?.name ||
+          'NexusTavern'
+        : characterWs.hasActiveCharacter
+          ? characterWs.activeCharacter.name
+          : 'NexusTavern';
+
+  const topBarChatCardId = chat.committedChatCardId || characterWs.selectedCardId;
+  const topBarChatCharacter = characterWs.activeCardFull?.avatar === topBarChatCardId
+    ? characterWs.activeCardFull
+    : characterWs.cards.find((card) => card.id === topBarChatCardId);
+
+  const canRenameTopBarChat = Boolean(
+    characterWs.hasActiveCharacter &&
+      !isDemoCardId(characterWs.selectedCardId) &&
+      (chat.committedChatCardId === characterWs.selectedCardId ||
+        Boolean(chat.committedChatCardId)) &&
+      chat.activeChatFile,
+  );
+
+  const handleInspectGroupMemberFromPopover = useCallback(
+    (memberId) => {
+      if (!memberId) return;
+      setInspectedGroupMemberId(memberId);
+      setActiveSheetScreen('definitions');
+      setRightTab('selected');
+      if (layoutMode === 'compact') {
+        mobileNav.navigateMobileTab('card');
+      } else {
+        setRightOpen(true);
+      }
+    },
+    [layoutMode, mobileNav, setRightOpen, setRightTab],
+  );
+
   const centerContent = (
     <ViewTransitionStage
       viewKey={assistantMode ? 'assistant' : 'rp'}
@@ -1138,34 +1314,45 @@ export function AppShell({
           rightOpen={rightOpen}
           onToggleRight={() => setRightOpen((v) => !v)}
           rightTomeInset={rightTomeInset}
-          chatTitle={
-            isDemoCardId(characterWs.selectedCardId)
-              ? characterWs.hasActiveCharacter
-                ? characterWs.activeCharacter.name
-                : 'NexusTavern'
-              : chat.committedChatCardId === characterWs.selectedCardId
-                ? chat.activeChatDisplayTitle ||
-                  chat.activeChatFile ||
-                  (characterWs.hasActiveCharacter ? characterWs.activeCharacter.name : 'NexusTavern')
-                : chat.committedChatCardId
-                  ? chat.activeChatDisplayTitle ||
-                    chat.activeChatFile ||
-                    chat.committedCharacterObj?.name ||
-                    'NexusTavern'
-                  : characterWs.hasActiveCharacter
-                    ? characterWs.activeCharacter.name
-                    : 'NexusTavern'
-          }
-          canRenameChat={Boolean(
-            characterWs.hasActiveCharacter &&
-              !isDemoCardId(characterWs.selectedCardId) &&
-              (chat.committedChatCardId === characterWs.selectedCardId ||
-                Boolean(chat.committedChatCardId)) &&
-              chat.activeChatFile,
-          )}
-          onRenameChat={() => chat.handleOpenRenameChatBranch(chat.activeChatFile)}
+          chatTitle={resolvedTopBarChatTitle}
           participants={topBarParticipants}
           onToggleChatList={chat.handleToggleChatList}
+          chatPopoverOpen={topBarPopoverOpen}
+          onChatPopoverOpenChange={setTopBarPopoverOpen}
+          chatPopoverTitle={characterWs.isGroupSelected ? 'Group Chat & Info' : 'Chat Info'}
+          chatPopoverWidth={characterWs.isGroupSelected ? 432 : 368}
+          chatPopoverContent={({ close }) => (
+            <TopBarChatPopover
+              isGroup={Boolean(characterWs.isGroupSelected && characterWs.activeGroup)}
+              chatTitle={resolvedTopBarChatTitle}
+              chatFile={chat.activeChatFile}
+              messageCount={chat.chatMetaStats?.totalMessages ?? chat.messages.length}
+              promptTokens={totalPromptTokens}
+              personaName={personasWs.personaName}
+              personaAvatarUrl={personasWs.activePersonaAvatarUrl}
+              onOpenPersona={() =>
+                personasWs.handleOpenManagePersonaModal(personasWs.activePersonaAvatar)
+              }
+              activeChatWorld={chat.activeChatWorld}
+              characterLorebook={topBarChatCharacter?.extensions?.world ?? topBarChatCharacter?.primaryWorld ?? ''}
+              canRenameChat={canRenameTopBarChat}
+              savingChatRename={chat.savingChatRename}
+              onRenameChat={chat.handleRenameChatBranch}
+              onOpenChatsList={chat.handleToggleChatList}
+              group={characterWs.activeGroup}
+              cards={characterWs.cards}
+              worlds={worldsWs.worlds.length ? worldsWs.worlds : characterWs.worlds || []}
+              onUpdateGroup={characterWs.handleUpdateActiveGroup}
+              onOpenSoloChat={characterWs.handleSelectCard}
+              onInspectMember={handleInspectGroupMemberFromPopover}
+              onNotifyToast={(payload) =>
+                typeof payload === 'string'
+                  ? pushToast({ message: payload, variant: 'info' })
+                  : pushToast(payload)
+              }
+              onClose={close}
+            />
+          )}
           timelinesOpen={timelinesOpen}
           onToggleTimelines={chat.handleToggleTimelines}
           sheetExpanded={sheetExpanded}
@@ -1210,6 +1397,8 @@ export function AppShell({
     comfyWorkspace,
     refusalCatcher,
     regexWorkspace,
+    inspectedGroupMemberId,
+    onSelectInspectedGroupMember: setInspectedGroupMemberId,
     onNotifyToast: (message, tone = 'info') => pushToast({ message, tone }),
   };
 

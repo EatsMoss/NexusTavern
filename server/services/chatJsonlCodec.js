@@ -17,6 +17,7 @@ import {
   readUserSettings,
   invalidateChatFolderCacheByChatFile,
 } from './cardStore.js';
+import { getGroupById, getGroupPastChatMetadata } from './groupStore.js';
 import { resolveActiveRegexScriptsServer } from './regexStore.js';
 import { readMessageRecapConfig } from './recapStore.js';
 import { readSession } from './sessionStore.js';
@@ -523,6 +524,50 @@ export function extractPersonaFileFromForceAvatar(rawForceAvatar) {
   }
 }
 
+/**
+ * Resolves a character card avatar filename from a SillyTavern or Bookbound message record.
+ * Handles ST `original_avatar` (`"Char.png"`) and ST `force_avatar`
+ * (`"/thumbnail?type=avatar&file=Char%20Name.png"`, `"characters/Char.png"`, or `"Char.png"`).
+ */
+export function extractCharacterAvatarFromMessage(rawMsg) {
+  if (!rawMsg || typeof rawMsg !== 'object' || rawMsg.is_user || rawMsg.is_system) {
+    return '';
+  }
+  const orig = typeof rawMsg.original_avatar === 'string' ? rawMsg.original_avatar.trim() : '';
+  if (orig) {
+    const cleanOrig = extractPersonaFileFromForceAvatar(orig);
+    if (cleanOrig && !cleanOrig.startsWith('.')) {
+      return cleanOrig;
+    }
+  }
+  const rawForce = typeof rawMsg.force_avatar === 'string' ? rawMsg.force_avatar.trim() : '';
+  if (!rawForce) return '';
+  // Skip ST built-in system icons like `img/five.png`
+  if (/^\/?img\//i.test(rawForce)) return '';
+  const extracted = extractPersonaFileFromForceAvatar(rawForce);
+  return extracted && !extracted.startsWith('.') ? extracted : '';
+}
+
+/**
+ * Merges SillyTavern `groups/<id>.json` `past_metadata[chatId]` as a fallback into
+ * `header.chat_metadata` when a group chat `.jsonl` lacks a line-0 metadata header.
+ */
+export function mergeGroupPastChatMetadata(header, groupId, fileName) {
+  const pastMeta = getGroupPastChatMetadata(groupId, fileName);
+  if (!pastMeta) return header || { chat_metadata: {} };
+  const existingMeta =
+    header?.chat_metadata && typeof header.chat_metadata === 'object'
+      ? header.chat_metadata
+      : {};
+  return {
+    ...(header || {}),
+    chat_metadata: {
+      ...pastMeta,
+      ...existingMeta,
+    },
+  };
+}
+
 export function resolvePersonaByDisplayName(userName, personasMap = {}) {
   if (!userName || userName === 'unused') return '';
   const target = String(userName).trim().toLowerCase();
@@ -611,6 +656,8 @@ export function toCompactClientMessage(rawMsg, messageIndex) {
   const rawForceAvatar = rawMsg.force_avatar || null;
   let userAvatarUrl = null;
   let userAvatarMissing = false;
+  let characterAvatar = null;
+  let charAvatarUrl = null;
   if (rawMsg.is_user && rawForceAvatar) {
     const forceFile = extractPersonaFileFromForceAvatar(rawForceAvatar);
     if (forceFile) {
@@ -619,6 +666,14 @@ export function toCompactClientMessage(rawMsg, messageIndex) {
         userAvatarUrl = `/api/thumbnails/persona/${encodeURIComponent(forceFile)}?size=chat&tv=3`;
       } else {
         userAvatarMissing = true;
+      }
+    }
+  } else if (!rawMsg.is_user && !rawMsg.is_system) {
+    const cleanCharFile = extractCharacterAvatarFromMessage(rawMsg);
+    if (cleanCharFile) {
+      characterAvatar = cleanCharFile;
+      if (fs.existsSync(path.join(DEFAULT_USER_DIR, 'characters', cleanCharFile))) {
+        charAvatarUrl = `/api/thumbnails/avatar/${encodeURIComponent(cleanCharFile)}?size=chat`;
       }
     }
   }
@@ -664,6 +719,8 @@ export function toCompactClientMessage(rawMsg, messageIndex) {
     force_avatar: rawForceAvatar,
     userAvatarUrl,
     userAvatarMissing,
+    ...(characterAvatar ? { characterAvatar } : {}),
+    ...(charAvatarUrl ? { charAvatarUrl } : {}),
     attachments,
     fallbackInfo,
     tokenUsage,
@@ -836,6 +893,100 @@ export function listGroupChats() {
       };
     })
     .sort((a, b) => b.lastModifiedMs - a.lastModifiedMs);
+}
+
+/**
+ * Lists `.jsonl` chat files belonging to a specific group definition in the
+ * exact summary format expected by TimelineBranchList / buildTimelineForest.
+ */
+export function listGroupChatsById(groupId, options = {}) {
+  const { offset = 0, limit = null } = options;
+  const group = getGroupById(groupId);
+  if (!group || !fs.existsSync(GROUP_CHATS_DIR)) {
+    return {
+      chatFolder: 'group chats',
+      defaultChatFile: null,
+      totalChats: 0,
+      offset: 0,
+      limit: limit ? Number(limit) : null,
+      hasMore: false,
+      nextOffset: 0,
+      chats: [],
+    };
+  }
+
+  const chatIds = Array.from(
+    new Set(
+      [...(Array.isArray(group.chats) ? group.chats : []), group.chatId]
+        .map((x) => path.basename(String(x || '').trim()).replace(/\.jsonl$/i, ''))
+        .filter(Boolean),
+    ),
+  );
+
+  const rawChats = [];
+  for (const cid of chatIds) {
+    const fileName = `${cid}.jsonl`;
+    const fullPath = path.join(GROUP_CHATS_DIR, fileName);
+    if (!fs.existsSync(fullPath)) continue;
+    try {
+      const st = fs.statSync(fullPath);
+      if (!st.isFile()) continue;
+      const parsed = readParsedJsonlChat(fullPath);
+      if (!parsed) continue;
+      const effectiveHeader = mergeGroupPastChatMetadata(parsed.header, groupId, fileName);
+      const headerMeta = effectiveHeader?.chat_metadata || {};
+      const msgs = Array.isArray(parsed.messages) ? parsed.messages : [];
+      const lastMsg = msgs.length > 0 ? msgs[msgs.length - 1] : null;
+      const compactLast = lastMsg ? toCompactClientMessage(lastMsg, msgs.length - 1) : null;
+      const lastMessageAtMs = lastMsg ? parseSendDateMs(lastMsg.send_date) || st.mtimeMs : st.mtimeMs;
+
+      rawChats.push({
+        fileName,
+        fileSize: st.size,
+        lastModifiedMs: st.mtimeMs,
+        lastModifiedIso: new Date(st.mtimeMs).toISOString(),
+        lastMessageAtMs,
+        lastMessageAtIso: new Date(lastMessageAtMs).toISOString(),
+        messageCount: msgs.length,
+        lastPreview: compactLast ? String(compactLast.mes || '').slice(0, 160) : '',
+        lastMessage: compactLast,
+        chatTitle: String(headerMeta.chat_title || '').trim(),
+        timelineTitle: String(headerMeta.timeline_title || '').trim(),
+        introTitle: String(headerMeta.intro_title || '').trim(),
+        startSummary: String(headerMeta.start_summary || '').trim(),
+        parentChat: headerMeta.bbFork?.parentChat || '',
+        forkIndex: headerMeta.bbFork?.forkIndex ?? null,
+        checkpoints: normalizeCheckpointsIndex(headerMeta),
+        branches: normalizeBranchesIndex(headerMeta),
+        activeHead: computeActiveHeadPoint(msgs, headerMeta),
+      });
+    } catch {
+      // ignore unreadable group chat summary
+    }
+  }
+
+  rawChats.sort((a, b) => (b.lastMessageAtMs || b.lastModifiedMs) - (a.lastMessageAtMs || a.lastModifiedMs));
+
+  const preferredFile = group.chatId ? `${path.basename(group.chatId).replace(/\.jsonl$/i, '')}.jsonl` : '';
+  const defaultChatFile =
+    rawChats.find((c) => c.fileName === preferredFile)?.fileName ||
+    rawChats[0]?.fileName ||
+    null;
+
+  const safeOffset = Math.max(0, Number(offset) || 0);
+  const safeLimit = limit !== null && limit !== undefined ? Math.max(1, Number(limit) || 50) : null;
+  const page = safeLimit !== null ? rawChats.slice(safeOffset, safeOffset + safeLimit) : rawChats.slice(safeOffset);
+
+  return {
+    chatFolder: 'group chats',
+    defaultChatFile,
+    totalChats: rawChats.length,
+    offset: safeOffset,
+    limit: safeLimit,
+    hasMore: safeLimit !== null ? safeOffset + page.length < rawChats.length : false,
+    nextOffset: safeOffset + page.length,
+    chats: page,
+  };
 }
 
 export function listCharacterChats(avatarOrFolder, options = {}) {
@@ -1247,15 +1398,20 @@ export function getChatWindow(avatarOrFolder, options = {}) {
   } = options;
 
   let resolvedFile = fileName;
-  if (!resolvedFile && !isGroup) {
-    const listed = listCharacterChats(avatarOrFolder);
-    resolvedFile = listed.defaultChatFile || listed.chats[0]?.fileName || null;
+  if (!resolvedFile) {
+    if (isGroup) {
+      const listed = listGroupChatsById(avatarOrFolder);
+      resolvedFile = listed.defaultChatFile || listed.chats[0]?.fileName || null;
+    } else {
+      const listed = listCharacterChats(avatarOrFolder);
+      resolvedFile = listed.defaultChatFile || listed.chats[0]?.fileName || null;
+    }
   }
 
   if (!resolvedFile) {
     return {
       found: false,
-      chatFolder: resolveCharacterChatDir(avatarOrFolder).chatFolder,
+      chatFolder: isGroup ? 'group chats' : resolveCharacterChatDir(avatarOrFolder).chatFolder,
       fileName: null,
       fileSize: 0,
       chatMetadata: {},
@@ -1316,7 +1472,10 @@ export function getChatWindow(avatarOrFolder, options = {}) {
     slice.push(toCompactClientMessage(parsed.messages[idx], idx));
   }
 
-  const personaState = resolveChatPersonaState(parsed);
+  const effectiveParsed = isGroup
+    ? { ...parsed, header: mergeGroupPastChatMetadata(parsed.header, avatarOrFolder, resolvedFile) }
+    : parsed;
+  const personaState = resolveChatPersonaState(effectiveParsed);
   let olderHistoryTokens = 0;
   let olderHistoryRawTokens = 0;
   if (startIndex > 0) {
@@ -1341,10 +1500,10 @@ export function getChatWindow(avatarOrFolder, options = {}) {
   }
 
   const checkpoints = normalizeCheckpointsIndex(
-    parsed.header?.chat_metadata?.nexustavern_checkpoints,
+    effectiveParsed.header?.chat_metadata?.nexustavern_checkpoints,
   );
   const branches = normalizeBranchesIndex(
-    parsed.header?.chat_metadata?.nexustavern_branches,
+    effectiveParsed.header?.chat_metadata?.nexustavern_branches,
   );
 
   return {
@@ -1352,7 +1511,7 @@ export function getChatWindow(avatarOrFolder, options = {}) {
     chatFolder,
     fileName: resolvedFile,
     fileSize: parsed.size,
-    chatMetadata: parsed.header?.chat_metadata || {},
+    chatMetadata: effectiveParsed.header?.chat_metadata || {},
     checkpoints,
     branches,
     globalMacroVariables: readUserSettings().extension_settings?.variables?.global || {},
@@ -1422,7 +1581,10 @@ export function getChatOlderTokenSummary(
     };
   }
 
-  const personaState = resolveChatPersonaState(parsed);
+  const effectiveParsed = isGroup
+    ? { ...parsed, header: mergeGroupPastChatMetadata(parsed.header, avatarOrFolder, resolvedFile) }
+    : parsed;
+  const personaState = resolveChatPersonaState(effectiveParsed);
   const activeRegexScripts = !isGroup
     ? resolveActiveRegexScriptsServer({ cardAvatar: avatarOrFolder })
     : [];

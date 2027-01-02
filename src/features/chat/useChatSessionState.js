@@ -6,7 +6,12 @@ import { computeActiveHeadPoint } from '@core/chats/chatCheckpoints.js';
  * Owns messages, selection, loading, and the shared request admission epoch.
  * Dependencies and returned commands are explicit; no global workspace store.
  */
-export function useChatSessionState({ hasActiveCharacter, selectedCardId }) {
+export function useChatSessionState({ hasActiveCharacter, selectedCardId, groups = [] }) {
+  const isGroup = Boolean(
+    selectedCardId && Array.isArray(groups) && groups.some((g) => g.id === selectedCardId),
+  );
+  const isGroupRef = useRef(isGroup);
+  isGroupRef.current = isGroup;
 
   const [committedChatCardId, setCommittedChatCardId] = useState('');
 
@@ -187,6 +192,8 @@ export function useChatSessionState({ hasActiveCharacter, selectedCardId }) {
         tokenUsage: m.tokenUsage || m.extra?.token_usage || null,
         userAvatarUrl: m.userAvatarUrl || null,
         userAvatarMissing: Boolean(m.userAvatarMissing),
+        characterAvatar: m.characterAvatar || null,
+        charAvatarUrl: m.charAvatarUrl || null,
         attachments: Array.isArray(m.attachments) ? m.attachments : [],
         checkpoint: m.checkpoint || null,
       }),
@@ -285,6 +292,8 @@ export function useChatSessionState({ hasActiveCharacter, selectedCardId }) {
     );
 
   return {
+    isGroup,
+    isGroupRef,
     committedChatCardId,
     setCommittedChatCardId,
     loadingCardAndChats,

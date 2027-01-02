@@ -748,27 +748,27 @@ export function useChatTimelines({ sessionState, generation, window, selectedCar
     );
 
   const handleSaveChatRename = useCallback(
-      async (rawNextTitle = '') => {
-        if (!chatRenameDialog || !selectedCardId || isDemoCardId(selectedCardId) || savingChatRename) {
+      async (rawNextTitle = '', target = chatRenameDialog) => {
+        if (!target || !selectedCardId || isDemoCardId(selectedCardId) || savingChatRename) {
           return;
         }
         const trimmed = String(rawNextTitle ?? '').trim();
 
-        if (chatRenameDialog.kind === 'checkpoint') {
-          const finalLabel = trimmed || chatRenameDialog.defaultTitle || 'Checkpoint';
+        if (target.kind === 'checkpoint') {
+          const finalLabel = trimmed || target.defaultTitle || 'Checkpoint';
           setSavingChatRename(true);
           try {
             await handleManageMessageCheckpoint({
-              file: chatRenameDialog.targetFile,
-              action: chatRenameDialog.checkpointId ? 'rename' : 'set',
-              messageIndex: chatRenameDialog.messageIndex,
-              swipeId: chatRenameDialog.swipeId,
-              nodeId: chatRenameDialog.nodeId,
-              checkpointId: chatRenameDialog.checkpointId,
+              file: target.targetFile,
+              action: target.checkpointId ? 'rename' : 'set',
+              messageIndex: target.messageIndex,
+              swipeId: target.swipeId,
+              nodeId: target.nodeId,
+              checkpointId: target.checkpointId,
               label: finalLabel,
-              defaultLabel: chatRenameDialog.defaultTitle,
+              defaultLabel: target.defaultTitle,
             });
-            setChatRenameDialog(null);
+            if (target === chatRenameDialog) setChatRenameDialog(null);
           } finally {
             setSavingChatRename(false);
           }
@@ -776,10 +776,10 @@ export function useChatTimelines({ sessionState, generation, window, selectedCar
         }
 
         const isResetOrSameAsDefault =
-          !trimmed || trimmed === chatRenameDialog.defaultTitle;
+          !trimmed || trimmed === target.defaultTitle;
         const valueToPersist = isResetOrSameAsDefault ? null : trimmed;
         const metaKey =
-          chatRenameDialog.kind === 'timeline' ? 'timeline_title' : 'chat_title';
+          target.kind === 'timeline' ? 'timeline_title' : 'chat_title';
 
         const isGroup = groups.some((g) => g.id === selectedCardId);
 
@@ -794,7 +794,7 @@ export function useChatTimelines({ sessionState, generation, window, selectedCar
               : { [metaKey]: valueToPersist };
           await updateChatMetadata(
             selectedCardId,
-            chatRenameDialog.targetFile,
+            target.targetFile,
             metaPatch,
             isGroup,
           );
@@ -803,7 +803,7 @@ export function useChatTimelines({ sessionState, generation, window, selectedCar
           const applyLocalPatch = (list) =>
             Array.isArray(list)
               ? list.map((item) =>
-                  item.fileName === chatRenameDialog.targetFile
+                  item.fileName === target.targetFile
                     ? {
                         ...item,
                         ...(metaKey === 'timeline_title'
@@ -816,14 +816,14 @@ export function useChatTimelines({ sessionState, generation, window, selectedCar
 
           setChatFiles(applyLocalPatch);
           setTimelineChats(applyLocalPatch);
-          setChatRenameDialog(null);
+          if (target === chatRenameDialog) setChatRenameDialog(null);
 
           pushToast({
             variant: 'success',
             icon: 'edit',
             message: valueToPersist
-              ? `Renamed ${chatRenameDialog.kind === 'timeline' ? 'timeline' : 'branch'} to "${valueToPersist}"`
-              : `Restored default ${chatRenameDialog.kind === 'timeline' ? 'timeline' : 'branch'} title`,
+              ? `Renamed ${target.kind === 'timeline' ? 'timeline' : 'branch'} to "${valueToPersist}"`
+              : `Restored default ${target.kind === 'timeline' ? 'timeline' : 'branch'} title`,
           });
         } catch (err) {
           pushToast({
@@ -835,6 +835,23 @@ export function useChatTimelines({ sessionState, generation, window, selectedCar
         }
       },
       [chatRenameDialog, selectedCardId, savingChatRename, groups, setSavingChatRename, handleManageMessageCheckpoint, setChatRenameDialog, setChatFiles, setTimelineChats, pushToast],
+    );
+
+  const handleRenameChatBranch = useCallback(
+      (rawNextTitle, fileName = activeChatFile) => {
+        if (!fileName) return;
+        const node = timelineForest.byFile.get(fileName) || null;
+        const parsed = parseChatTitleAndBranch(fileName);
+        const defaultTitle = parsed.branchLabel
+          ? `${node?.timelineTitle || parsed.baseTitle} — ${parsed.branchLabel}`
+          : parsed.baseTitle;
+        return handleSaveChatRename(rawNextTitle, {
+          kind: 'branch',
+          targetFile: fileName,
+          defaultTitle,
+        });
+      },
+      [activeChatFile, timelineForest.byFile, handleSaveChatRename],
     );
 
   return {
@@ -851,6 +868,7 @@ export function useChatTimelines({ sessionState, generation, window, selectedCar
     timelineForest,
     activeChatDisplayTitle,
     handleOpenRenameChatBranch,
+    handleRenameChatBranch,
     handleOpenRenameTimeline,
     handleRemoveCheckpointFromRenameDialog,
     handleSaveChatRename,

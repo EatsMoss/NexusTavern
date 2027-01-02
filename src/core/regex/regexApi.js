@@ -24,3 +24,10 @@ export function saveRegexFoldersMeta({ folders = [], assignments = {} } = {}) {
 export function toggleRegexRuleBinding({ scriptId, type, target }) {
   return apiFetchJson('/api/regex/bindings', { method: 'PATCH', body: { scriptId, type, target } });
 }
+
+export function executeRegexOnBackend(payload = {}) {
+  return apiFetchJson('/api/regex/execute', {
+    method: 'POST',
+    body: payload,
+  });
+}

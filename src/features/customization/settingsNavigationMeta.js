@@ -319,6 +319,18 @@ export const SETTINGS_SEARCH_INDEX = [
       'ephemeral llm prompt caching token saver anthropic claude openrouter breakpoint system prefix history depth ttl 5m 1h custom proxies',
   },
   {
+    key: 'ai-group-prompt',
+    screenId: 'ai-context-reasoning',
+    keywords:
+      'group chat prompt assembly subprompts section instructions exclude dialogue examples portrait tags replied_chars групчат групчаты подпромпты портреты теги',
+  },
+  {
+    key: 'ai-liquid-templates',
+    screenId: 'ai-context-reasoning',
+    keywords:
+      'liquidjs liquid templates prompt engine macros loops conditionals group chat characters descriptions personalities scenarios examples шаблоны групчаты',
+  },
+  {
     key: 'ai-card-context',
     screenId: 'ai-context-reasoning',
     keywords:
@@ -409,6 +421,8 @@ export const SETTINGS_SUBCATEGORIES = {
     { id: 'reasoning', title: 'Reasoning', icon: 'lightbulb', keys: ['ai-reasoning'] },
     { id: 'caching', title: 'Prompt Caching', icon: 'database', keys: ['ai-prompt-caching'] },
     { id: 'card-context', title: 'Character Card Context', icon: 'addressCard', keys: ['ai-card-context'] },
+    { id: 'group-prompt', title: 'Group Prompt Assembly', icon: 'users', keys: ['ai-group-prompt'] },
+    { id: 'liquid-templates', title: 'Prompt Templates (LiquidJS)', icon: 'code', keys: ['ai-liquid-templates'] },
   ],
   'lore-scan-budget': [
     { id: 'lore-rules', title: 'Retrieval, Scan & Budget', icon: 'bookAtlas', keys: ['lore-scan-budget'] },
@@ -421,12 +435,13 @@ export const SETTINGS_SUBCATEGORIES = {
 };
 
 // Task-oriented destinations. Legacy screen IDs above remain control/search groups.
-export const SETTINGS_CATEGORY_ORDER = ['personalization', 'chat', 'ai', 'prompts', 'lorebooks', 'network', 'system'];
+export const SETTINGS_CATEGORY_ORDER = ['personalization', 'chat', 'ai', 'prompts', 'groups', 'lorebooks', 'network', 'system'];
 export const SETTINGS_CATEGORY_META = {
   personalization: { title: 'Personalization', icon: 'palette', description: 'Themes, colors, backgrounds and fonts.', keywords: 'appearance themes colors background fonts персонализация оформление темы цвета фон шрифты' },
   chat: { title: 'Chat', icon: 'comments', description: 'Input, messages, streaming and sounds.', keywords: 'messages input streaming sounds чат сообщения ввод звуки' },
   ai: { title: 'AI', icon: 'lightbulb', description: 'Reasoning, prompt caching and context.', keywords: 'reasoning context caching ии контекст рассуждения кэш' },
   prompts: { title: 'Prompts', icon: 'bookOpen', description: 'Message processing, templates and request overrides.', keywords: 'prompts preset squash consecutive system messages post-processing names behavior continue postfix prefill upstream non-streaming inline image quality utilities formats world info scenario personality new chat example group nudge additional parameters request body header overrides yaml промпты пресет шаблоны параметры' },
+  groups: { title: 'Group Chats & LiquidJS', icon: 'users', description: 'Group prompt assembly, portrait tags and LiquidJS.', keywords: 'group groups groupchat liquid liquidjs templates macros subprompts examples replied_chars portrait tags групчат групчаты группы шаблоны' },
   lorebooks: { title: 'Lorebooks', icon: 'bookAtlas', description: 'Retrieval, scanning and diagnostics.', keywords: 'lore retrieval scan budget inspector лорбуки лор сканирование бюджет' },
   network: { title: 'Network', icon: 'wifi', description: 'Device pairing and remote access.', keywords: 'lan wifi remote tunnel pairing qr сеть подключение туннель' },
   system: { title: 'System & Data', icon: 'settings', description: 'Startup, performance, privacy and backups.', keywords: 'startup performance privacy accessibility backup reset система данные запуск производительность приватность доступность резервная копия сброс' },
@@ -456,6 +471,10 @@ export const SETTINGS_CATEGORY_SECTIONS = {
   prompts: [
     { id: 'configuration', title: 'Prompt Preset Settings', icon: 'sliders', description: 'Context, output, message behavior and request overrides.', keys: ['preset-settings'] },
   ],
+  groups: [
+    { id: 'group-prompt', title: 'Group Prompt Assembly', icon: 'proseLines', description: 'Section instructions, examples and dynamic portrait tags.', keys: ['ai-group-prompt'] },
+    { id: 'liquid-templates', title: 'LiquidJS Templates', icon: 'templateBrackets', description: 'Custom LiquidJS wrappers for group cards and prompts.', keys: ['ai-liquid-templates'] },
+  ],
 };
 
 SETTINGS_CATEGORY_SECTIONS.lorebooks = [
@@ -476,6 +495,7 @@ SETTINGS_CATEGORY_SECTIONS.system = [
 // Related tasks, not duplicate controls. Links work in both directions.
 export const SETTINGS_RELATED_GROUPS = [
   ['prompts:configuration', 'ai:card-context'],
+  ['groups:group-prompt', 'groups:liquid-templates', 'ai:card-context'],
   ['personalization:themes', 'system:backup'],
   ['personalization:themes', 'personalization:background'],
   ['personalization:themes', 'personalization:fonts', 'chat:hygiene'],

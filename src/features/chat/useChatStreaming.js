@@ -117,12 +117,39 @@ function applyStreamDonePayload({
   mapServerMsgToUi,
   setMessages,
   setChatMetaStats,
+  setChatFiles,
   openChatFileWindow,
 }) {
   if (evt.imageOnly && !evt.message) {
     setMessages((previous) => previous.filter((message) => message.id !== tempStreamId));
     setChatMetaStats((previous) => ({ ...previous, totalMessages: evt.totalMessages,
       endIndex: evt.totalMessages, hasMoreNewer: false }));
+    return;
+  }
+  if (mode === 'reply' && Array.isArray(evt.messages) && evt.messages.length > 0) {
+    const committedList = evt.messages.map(mapServerMsgToUi);
+    setMessages((prev) => {
+      const idx = prev.findIndex((m) => m.id === tempStreamId);
+      if (idx < 0) return [...prev, ...committedList];
+      const next = [...prev];
+      const first = { ...committedList[0], id: prev[idx].id, webFetchActions: prev[idx].webFetchActions };
+      next.splice(idx, 1, first, ...committedList.slice(1));
+      return next;
+    });
+    if (evt.totalMessages) {
+      setChatMetaStats((prev) => ({
+        ...prev,
+        totalMessages: evt.totalMessages,
+        endIndex: evt.totalMessages,
+      }));
+    }
+    if (isRealCard && typeof setChatFiles === 'function') {
+      fetchCharacterChats(selectedCardId, { offset: 0, limit: 30, isGroup: true })
+        .then((res) => {
+          if (Array.isArray(res?.chats)) setChatFiles(res.chats);
+        })
+        .catch(() => {});
+    }
     return;
   }
   if (evt.message) {
@@ -409,6 +436,7 @@ async function recoverPostStreamState({
 
 export function useChatStreaming({
   selectedCardId,
+  isGroup = false,
   activeChatFile,
   activeCharacterName,
   activeCardFull,
@@ -814,8 +842,11 @@ export function useChatStreaming({
             requestId,
             ...(injectionTurn ? { ephemeralPluginContributions: injectionTurn.ids } : {}),
             characterAvatar: isRealCard ? selectedCardId : '',
-            cardOverride:
-              activeCardFull || (activeCharacterName ? { name: activeCharacterName } : null),
+            isGroup: Boolean(isGroup),
+            groupId: isGroup && isRealCard ? selectedCardId : '',
+            cardOverride: isGroup
+              ? null
+              : activeCardFull || (activeCharacterName ? { name: activeCharacterName } : null),
             chatFileName: isRealCard ? targetFile : '',
             messagesOverride: !isRealCard || !targetFile ? overrideMessages || messages : null,
             presetOverride: activeOpenaiDoc
@@ -1073,6 +1104,7 @@ export function useChatStreaming({
               mapServerMsgToUi,
               setMessages,
               setChatMetaStats,
+              setChatFiles,
               openChatFileWindow,
             });
           }
@@ -1148,6 +1180,7 @@ export function useChatStreaming({
     [
       activeChatFile,
       selectedCardId,
+      isGroup,
       activeCharacterName,
       activeCardFull,
       activePersonaAvatar,

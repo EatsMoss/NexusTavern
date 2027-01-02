@@ -83,6 +83,7 @@ export function readPresetRegexScripts(presetNameOrData) {
 export function resolveActiveRegexScriptsServer({
   card = null,
   cardAvatar = '',
+  extraCardAvatars = [],
   presetName = '',
   settings = null,
 } = {}) {
@@ -92,6 +93,7 @@ export function resolveActiveRegexScriptsServer({
 
   return resolveBoundRegexScripts(globalScripts, readRegexMeta().bindings, {
     cardAvatar: cardAvatar || card?.avatar || '',
+    cardAvatars: Array.isArray(extraCardAvatars) ? extraCardAvatars : [],
     presetName: presetName || getConnectionAndPresetSettings()?.activePresets?.openai || 'Default',
   });
 }

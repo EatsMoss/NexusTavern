@@ -65,6 +65,7 @@ export function BottomSheet({
     openSheetStack.push(sheetId);
     const handleKeyDown = (e) => {
       if (hasOpenMacroSuggestions(e.target)) return;
+      if (e.target.matches?.('.bb-inline-title__input')) return;
       if (e.key === 'Escape' && openSheetStack[openSheetStack.length - 1] === sheetId) {
         e.stopPropagation();
         onClose?.();

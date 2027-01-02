@@ -21,6 +21,7 @@ import {
   applyRegexPipeline,
   REGEX_PLACEMENT,
 } from '@core/regex/regexEngine.js';
+import { useBackendDisplayRegex } from '@core/regex/regexBackendClient.js';
 import { useRegexDisplayStore } from '@core/regex/regexDisplayStore.js';
 import {
   subscribeCustomizationRuntime,
@@ -29,6 +30,7 @@ import {
 import { MessageRecapBox } from '../MessageRecapBox/MessageRecapBox.jsx';
 import { normalizeMessageDisclosureWidth } from '@core/messages/messageDisclosurePresentation.js';
 import { formatStreamingStatus } from '@core/chats/streamingStatus.js';
+import { stripGroupCharacterTags } from '@core/groups/groupReplyParser.js';
 import './MessageDecorator.css';
 
 const renderPlainBodySurface = (content) => content;
@@ -536,55 +538,86 @@ export const MessageDecorator = memo(function MessageDecorator({
   const activeDisplayScripts =
     overrideRegexScripts !== null ? overrideRegexScripts : regexDisplayState.combinedScripts;
 
+  const preRegex = useMemo(() => {
+    const macroResolved = replaceDisplayMacros(displayText, userName, charName, macroContext || {});
+    const extracted = reasoningAutoParse
+      ? extractThinkingAndCleanBody(macroResolved, reasoning, { isStreaming })
+      : {
+          reasoningText: String(reasoning || '').trim(),
+          cleanBody: String(macroResolved || '').trim(),
+        };
+    const resolvedReasoning = replaceDisplayMacros(
+      extracted.reasoningText,
+      userName,
+      charName,
+      macroContext || {},
+    );
+    const recapExtracted = !isUser
+      ? extractRecapAndCleanBody(extracted.cleanBody, { isStreaming })
+      : { recapText: '', cleanBody: extracted.cleanBody, isRecapStreaming: false };
+    const cleanBody = !isUser
+      ? stripGroupCharacterTags(recapExtracted.cleanBody, { isStreaming })
+      : recapExtracted.cleanBody;
+    return {
+      cleanBody,
+      resolvedReasoning,
+      recapText: recapExtracted.recapText,
+      isRecapStreaming: recapExtracted.isRecapStreaming,
+    };
+  }, [displayText, reasoning, userName, charName, macroContext, isUser, isStreaming, reasoningAutoParse]);
+
+  const messagePlacement = isUser ? REGEX_PLACEMENT.USER_INPUT : REGEX_PLACEMENT.AI_OUTPUT;
+  const backendRegex = useBackendDisplayRegex({
+    enabled: !isStreaming && Array.isArray(activeDisplayScripts) && activeDisplayScripts.length > 0,
+    scripts: activeDisplayScripts,
+    text: preRegex.cleanBody,
+    reasoning: preRegex.resolvedReasoning,
+    placement: messagePlacement,
+    depth,
+    charName,
+    userName,
+  });
+
   const { reasoningText, recapText, isRecapStreaming, blocks, htmlBody, streamingHtmlNodes } =
     useMemo(() => {
-      const macroResolved = replaceDisplayMacros(displayText, userName, charName, macroContext || {});
-      const extracted = reasoningAutoParse
-        ? extractThinkingAndCleanBody(macroResolved, reasoning, { isStreaming })
-        : {
-            reasoningText: String(reasoning || '').trim(),
-            cleanBody: String(macroResolved || '').trim(),
-          };
-      let resolvedReasoning = replaceDisplayMacros(
-        extracted.reasoningText,
-        userName,
-        charName,
-        macroContext || {},
-      );
+      let bodyBeforeSanitize = preRegex.cleanBody;
+      let resolvedReasoning = preRegex.resolvedReasoning;
+      let resolvedRecap = preRegex.recapText;
 
-      const recapExtracted = !isUser
-        ? extractRecapAndCleanBody(extracted.cleanBody, { isStreaming })
-        : { recapText: '', cleanBody: extracted.cleanBody, isRecapStreaming: false };
-
-      let bodyBeforeSanitize = recapExtracted.cleanBody;
-      let resolvedRecap = recapExtracted.recapText;
-
-      if (Array.isArray(activeDisplayScripts) && activeDisplayScripts.length > 0) {
-        if (bodyBeforeSanitize) {
-          bodyBeforeSanitize = applyRegexPipeline(bodyBeforeSanitize, activeDisplayScripts, {
-            placement: isUser ? REGEX_PLACEMENT.USER_INPUT : REGEX_PLACEMENT.AI_OUTPUT,
-            isMarkdown: true,
-            isStreaming,
-            depth,
-            charName,
-            userName,
-          });
-        }
-        if (resolvedReasoning) {
-          resolvedReasoning = applyRegexPipeline(resolvedReasoning, activeDisplayScripts, {
-            placement: REGEX_PLACEMENT.REASONING,
-            isMarkdown: true,
-            isStreaming,
-            depth,
-            charName,
-            userName,
-          });
+      if (backendRegex.active && backendRegex.ready) {
+        if (typeof backendRegex.text === 'string') bodyBeforeSanitize = backendRegex.text;
+        if (typeof backendRegex.reasoning === 'string') resolvedReasoning = backendRegex.reasoning;
+      } else if (Array.isArray(activeDisplayScripts) && activeDisplayScripts.length > 0) {
+        const localScripts = backendRegex.active
+          ? activeDisplayScripts.filter((s) => !s?.runOnBackend)
+          : activeDisplayScripts;
+        if (localScripts.length > 0) {
+          if (bodyBeforeSanitize) {
+            bodyBeforeSanitize = applyRegexPipeline(bodyBeforeSanitize, localScripts, {
+              placement: messagePlacement,
+              isMarkdown: true,
+              isStreaming,
+              depth,
+              charName,
+              userName,
+            });
+          }
+          if (resolvedReasoning) {
+            resolvedReasoning = applyRegexPipeline(resolvedReasoning, localScripts, {
+              placement: REGEX_PLACEMENT.REASONING,
+              isMarkdown: true,
+              isStreaming,
+              depth,
+              charName,
+              userName,
+            });
+          }
         }
       }
 
       if (resolvedRecap) {
         resolvedRecap = stripNonHtmlXmlTags(resolvedRecap, {
-          stripTrailingPartial: recapExtracted.isRecapStreaming,
+          stripTrailingPartial: preRegex.isRecapStreaming,
         }).trim();
       }
 
@@ -600,7 +633,7 @@ export const MessageDecorator = memo(function MessageDecorator({
           return {
             reasoningText: resolvedReasoning,
             recapText: resolvedRecap,
-            isRecapStreaming: recapExtracted.isRecapStreaming,
+            isRecapStreaming: preRegex.isRecapStreaming,
             blocks: [],
             htmlBody: '',
             streamingHtmlNodes: renderStreamingSanitizedHtml(
@@ -609,7 +642,7 @@ export const MessageDecorator = memo(function MessageDecorator({
                 isStreaming &&
                   !webFetchActions.length &&
                   streamStalled &&
-                  !recapExtracted.isRecapStreaming &&
+                  !preRegex.isRecapStreaming &&
                   streamPhase !== 'waiting' &&
                   streamPhase !== 'generating',
               ),
@@ -629,24 +662,25 @@ export const MessageDecorator = memo(function MessageDecorator({
       return {
         reasoningText: resolvedReasoning,
         recapText: resolvedRecap,
-        isRecapStreaming: recapExtracted.isRecapStreaming,
+        isRecapStreaming: preRegex.isRecapStreaming,
         blocks: parseMessageBlocks(cleanedBody),
         htmlBody: '',
         streamingHtmlNodes: null,
       };
     }, [
-      displayText,
-      reasoning,
+      preRegex,
+      backendRegex.active,
+      backendRegex.ready,
+      backendRegex.text,
+      backendRegex.reasoning,
       userName,
       charName,
-      macroContext,
-      isUser,
+      messagePlacement,
       depth,
       activeDisplayScripts,
       isStreaming,
       streamStalled,
       streamPhase,
-      reasoningAutoParse,
       forbidExternalMedia,
       webFetchActions,
     ]);

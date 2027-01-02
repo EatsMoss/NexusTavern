@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { getAuthorizedAssetUrl } from '@core/api/apiClient.js';
-import { isDemoCardId, deriveCardChatSummaryPatch } from '@core/cards/cardsApi.js';
+import { fetchCharacterCard, isDemoCardId, deriveCardChatSummaryPatch } from '@core/cards/cardsApi.js';
 import { fetchCharacterChats, branchCharacterChat, deleteCharacterChats, deleteAllCharacterChats, deduplicateCharacterChats, cleanDeadEndCharacterChats, downloadCharacterChatsZip, importCharacterChats } from '@core/chats/chatsApi.js';
 import { resolvePreferredCharacterChatFile } from '@core/chats/timelineForest.js';
 import { readFileAsBase64 } from '@core/utils/imageCodec.js';
@@ -10,7 +10,7 @@ import { useLegacyBranchMigration } from './useLegacyBranchMigration.js';
  * Creates, branches, imports, exports, and removes chat files and legacy branches.
  * Dependencies and returned commands are explicit; no global workspace store.
  */
-export function useChatLibraryActions({ sessionState, window, catalog, generation, selectedCardId, sessionPersonaHintRef, syncSessionPersona, recordSessionPointer, patchCardChatSummary, pushToast, forgetDeletedCharacterChats, activeCardFull, groups, handleDeleteCard, setTimelinesOpen, activeIntroIdx, setActiveIntroIdx, scrollToChatBottom, selectedCardIdRef }) {
+export function useChatLibraryActions({ sessionState, window, catalog, generation, selectedCardId, isGroup = false, sessionPersonaHintRef, syncSessionPersona, recordSessionPointer, patchCardChatSummary, pushToast, forgetDeletedCharacterChats, activeCardFull, groups, handleDeleteCard, setTimelinesOpen, activeIntroIdx, setActiveIntroIdx, scrollToChatBottom, selectedCardIdRef }) {
   const { loadingChat, setLoadingChat, setChatFiles, setTimelineChats, setChatListMeta, loadedSessionRef, setActiveChatFile, setActiveChatWorld, setActiveChatPortraitUrl, setCommittedChatCardId, mapServerMsgToUi, setMessages, setChatMetaStats, activeChatFile, chatBulkBusy, setChatBulkBusy, deduplicating, setDuplicatePlanDialog, duplicatePlanDialog, setDeduplicating, cleaningDeadEnds, setDeadEndPlanDialog, deadEndPlanDialog, setCleaningDeadEnds, chatWindowSeqRef, setActiveCheckpointId, setTimelineRefreshKey } = sessionState;
   const { openChatFileWindow } = window;
   const { reloadActiveCharacterChatList } = catalog;
@@ -39,10 +39,11 @@ export function useChatLibraryActions({ sessionState, window, catalog, generatio
         }
         setLoadingChat(true);
         try {
-          const branched = await branchCharacterChat(selectedCardId, fileName);
+          const branched = await branchCharacterChat(selectedCardId, fileName, { isGroup });
           const chatListRes = await fetchCharacterChats(selectedCardId, {
             offset: 0,
             limit: null,
+            isGroup,
           });
           const files = chatListRes?.chats || [];
           setChatFiles(files);
@@ -119,7 +120,7 @@ export function useChatLibraryActions({ sessionState, window, catalog, generatio
           setLoadingChat(false);
         }
       },
-      [selectedCardId, loadingChat, setLoadingChat, setChatFiles, setTimelineChats, setChatListMeta, loadedSessionRef, setActiveChatFile, setActiveChatWorld, setActiveChatPortraitUrl, setCommittedChatCardId, mapServerMsgToUi, setMessages, setChatMetaStats, sessionPersonaHintRef, syncSessionPersona, recordSessionPointer, patchCardChatSummary, pushToast],
+      [selectedCardId, isGroup, loadingChat, setLoadingChat, setChatFiles, setTimelineChats, setChatListMeta, loadedSessionRef, setActiveChatFile, setActiveChatWorld, setActiveChatPortraitUrl, setCommittedChatCardId, mapServerMsgToUi, setMessages, setChatMetaStats, sessionPersonaHintRef, syncSessionPersona, recordSessionPointer, patchCardChatSummary, pushToast],
     );
 
   const handleDeleteChatsFromList = useCallback(
@@ -129,10 +130,11 @@ export function useChatLibraryActions({ sessionState, window, catalog, generatio
           return;
         }
         try {
-          await deleteCharacterChats(selectedCardId, list);
+          await deleteCharacterChats(selectedCardId, list, { isGroup: Boolean(isGroup) });
           const chatListRes = await fetchCharacterChats(selectedCardId, {
             offset: 0,
             limit: null,
+            isGroup: Boolean(isGroup),
           });
           const files = chatListRes?.chats || [];
           setChatFiles(files);
@@ -194,14 +196,14 @@ export function useChatLibraryActions({ sessionState, window, catalog, generatio
           });
         }
       },
-      [selectedCardId, setChatFiles, setTimelineChats, setChatListMeta, forgetDeletedCharacterChats, activeChatFile, patchCardChatSummary, pushToast, activeCardFull?.chat, openChatFileWindow, loadedSessionRef, setActiveChatFile, setMessages, setChatMetaStats, recordSessionPointer],
+      [selectedCardId, isGroup, setChatFiles, setTimelineChats, setChatListMeta, forgetDeletedCharacterChats, activeChatFile, patchCardChatSummary, pushToast, activeCardFull?.chat, openChatFileWindow, loadedSessionRef, setActiveChatFile, setMessages, setChatMetaStats, recordSessionPointer],
     );
 
   const handleExportAllCharacterChats = useCallback(async () => {
       if (!selectedCardId || isDemoCardId(selectedCardId) || chatBulkBusy) return;
       setChatBulkBusy(true);
       try {
-        const exported = await downloadCharacterChatsZip(selectedCardId);
+        const exported = await downloadCharacterChatsZip(selectedCardId, { isGroup });
         pushToast({
           variant: 'success',
           icon: 'fileExport',
@@ -215,7 +217,7 @@ export function useChatLibraryActions({ sessionState, window, catalog, generatio
       } finally {
         setChatBulkBusy(false);
       }
-    }, [selectedCardId, chatBulkBusy, setChatBulkBusy, pushToast]);
+    }, [selectedCardId, isGroup, chatBulkBusy, setChatBulkBusy, pushToast]);
 
   const handleImportCharacterChats = useCallback(
       async (pickedFiles) => {
@@ -231,7 +233,7 @@ export function useChatLibraryActions({ sessionState, window, catalog, generatio
             items.push({ fileName: file.name, contentBase64 });
           }
 
-          const res = await importCharacterChats(selectedCardId, items);
+          const res = await importCharacterChats(selectedCardId, items, { isGroup });
           const files = Array.isArray(res?.chats) ? res.chats : [];
           setChatFiles(files);
           setTimelineChats(files);
@@ -273,7 +275,7 @@ export function useChatLibraryActions({ sessionState, window, catalog, generatio
           setChatBulkBusy(false);
         }
       },
-      [selectedCardId, chatBulkBusy, setChatBulkBusy, setChatFiles, setTimelineChats, setChatListMeta, patchCardChatSummary, activeChatFile, pushToast, openChatFileWindow],
+      [selectedCardId, isGroup, chatBulkBusy, setChatBulkBusy, setChatFiles, setTimelineChats, setChatListMeta, patchCardChatSummary, activeChatFile, pushToast, openChatFileWindow],
     );
 
   const handleDeleteAllCharacterChats = useCallback(
@@ -556,6 +558,87 @@ export function useChatLibraryActions({ sessionState, window, catalog, generatio
         if (!selectedCardId || isDemoCardId(selectedCardId) || loadingChat || isGenerating) return;
         ++chatWindowSeqRef.current;
         window.clearOlderPrefetch();
+
+        const previousFile = activeChatFile || (previousChatReturn?.cardId === selectedCardId ? previousChatReturn.previousChatFile : '');
+        setPreviousChatReturn(previousFile ? { cardId: selectedCardId, chatFile: '', previousChatFile: previousFile } : null);
+        loadedSessionRef.current = { cardId: selectedCardId, chatFile: '' };
+        setActiveChatFile('');
+        setActiveChatWorld('');
+        setActiveCheckpointId('');
+        setCommittedChatCardId(selectedCardId);
+
+        if (isGroup) {
+          const activeGroup = (groups || []).find((g) => g.id === selectedCardId) || null;
+          let scenarioCardFull = null;
+          if (activeGroup?.scenarioCard) {
+            try {
+              scenarioCardFull = await fetchCharacterCard(activeGroup.scenarioCard);
+            } catch {
+              scenarioCardFull = null;
+            }
+          }
+          if (selectedCardIdRef.current !== selectedCardId) return;
+
+          const scenarioGreetings = scenarioCardFull
+            ? [
+                String(scenarioCardFull.first_mes ?? ''),
+                ...(scenarioCardFull.alternate_greetings || []).map((g) => String(g ?? '')),
+              ].filter((g) => g.trim().length > 0)
+            : [];
+          const scenarioPortrait =
+            scenarioCardFull?.thumbnailUrl ||
+            scenarioCardFull?.avatarUrl ||
+            activeGroup?.scenarioThumbnailUrl ||
+            null;
+          setActiveChatPortraitUrl(scenarioPortrait ? getAuthorizedAssetUrl(scenarioPortrait) : null);
+          setActiveIntroIdx(0);
+          sessionState.setSwipeIdx(0);
+
+          const nextMessages =
+            scenarioGreetings.length > 0
+              ? [
+                  {
+                    id: `intro-${selectedCardId}`,
+                    index: 0,
+                    sender: scenarioCardFull?.name || activeGroup?.name || 'Group',
+                    isUser: false,
+                    time: 'Intro',
+                    text: scenarioGreetings[0],
+                    swipes: scenarioGreetings,
+                    swipeId: 0,
+                    swipeCount: scenarioGreetings.length,
+                    charAvatarUrl: scenarioPortrait ? getAuthorizedAssetUrl(scenarioPortrait) : null,
+                  },
+                ]
+              : [];
+          setMessages(nextMessages);
+          setChatMetaStats({
+            totalMessages: nextMessages.length,
+            startIndex: 0,
+            endIndex: nextMessages.length,
+            hasMoreOlder: false,
+            hasMoreNewer: false,
+            olderCount: 0,
+            olderHistoryTokens: 0,
+            olderHistoryRawTokens: 0,
+            hasUserMessages: false,
+            userMessageCount: 0,
+            fileSize: 0,
+            elapsedMs: 0,
+            chatMetadata: {},
+            syncStatus: 'Unsaved new chat',
+          });
+          sessionPersonaHintRef.current = {
+            chatPersonaAvatar: null,
+            hasUserMessages: false,
+            cardAvatar: selectedCardId,
+            keepCurrentOnNewChat: true,
+          };
+          setTimelinesOpen(false);
+          scrollToChatBottom();
+          return { messages: nextMessages, fileName: '' };
+        }
+
         const explicit = introOverride && Number.isInteger(introOverride.index);
         const chosenIdx = explicit ? introOverride.index : activeIntroIdx;
         const greetings = [String(activeCardFull?.first_mes ?? ''),
@@ -563,21 +646,18 @@ export function useChatLibraryActions({ sessionState, window, catalog, generatio
         if (explicit) greetings[chosenIdx] = String(introOverride.text ?? greetings[chosenIdx] ?? '');
         const meta = activeCardFull?.characterMeta?.introsMeta?.[chosenIdx];
         const portrait = (explicit ? introOverride.rawPortraitUrl : null) || meta?.rawPortraitUrl || meta?.portraitUrl || null;
-        const previousFile = activeChatFile || (previousChatReturn?.cardId === selectedCardId ? previousChatReturn.previousChatFile : '');
-        setPreviousChatReturn(previousFile ? { cardId: selectedCardId, chatFile: '', previousChatFile: previousFile } : null);
-        loadedSessionRef.current = { cardId: selectedCardId, chatFile: '' };
-        setActiveChatFile('');
-        setActiveChatWorld('');
-        setActiveCheckpointId('');
         setActiveChatPortraitUrl(portrait ? getAuthorizedAssetUrl(portrait) : null);
-        setCommittedChatCardId(selectedCardId);
         setActiveIntroIdx(chosenIdx);
         sessionState.setSwipeIdx(chosenIdx);
-        const intro = { id: `intro-${selectedCardId}`, index: 0, sender: activeCardFull?.name || 'Character',
-          isUser: false, time: 'Intro', text: greetings[chosenIdx] || '', swipes: greetings,
-          swipeId: chosenIdx, swipeCount: greetings.length };
-        setMessages([intro]);
-        setChatMetaStats({ totalMessages: 1, startIndex: 0, endIndex: 1, hasMoreOlder: false,
+        const hasAnyGreeting = greetings.some((g) => g.trim().length > 0);
+        const intro = hasAnyGreeting
+          ? { id: `intro-${selectedCardId}`, index: 0, sender: activeCardFull?.name || 'Character',
+              isUser: false, time: 'Intro', text: greetings[chosenIdx] || '', swipes: greetings,
+              swipeId: chosenIdx, swipeCount: greetings.length }
+          : null;
+        const nextMessages = intro ? [intro] : [];
+        setMessages(nextMessages);
+        setChatMetaStats({ totalMessages: nextMessages.length, startIndex: 0, endIndex: nextMessages.length, hasMoreOlder: false,
           hasMoreNewer: false, olderCount: 0, olderHistoryTokens: 0, olderHistoryRawTokens: 0,
           hasUserMessages: false, userMessageCount: 0, fileSize: 0, elapsedMs: 0,
           chatMetadata: {}, syncStatus: 'Unsaved new chat' });
@@ -585,9 +665,9 @@ export function useChatLibraryActions({ sessionState, window, catalog, generatio
           cardAvatar: selectedCardId, keepCurrentOnNewChat: true };
         setTimelinesOpen(false);
         scrollToChatBottom();
-        return { messages: [intro], fileName: '' };
+        return { messages: nextMessages, fileName: '' };
       },
-      [selectedCardId, loadingChat, isGenerating, chatWindowSeqRef, window, activeIntroIdx, activeCardFull,
+      [selectedCardId, selectedCardIdRef, isGroup, groups, loadingChat, isGenerating, chatWindowSeqRef, window, activeIntroIdx, activeCardFull,
         activeChatFile, previousChatReturn, setPreviousChatReturn, loadedSessionRef, setActiveChatFile,
         setActiveChatWorld, setActiveCheckpointId, setActiveChatPortraitUrl, setCommittedChatCardId,
         setActiveIntroIdx, sessionState, setMessages, setChatMetaStats, sessionPersonaHintRef, setTimelinesOpen, scrollToChatBottom],

@@ -4,11 +4,11 @@ export function buildVirtualTreeLayout(nodes, { measurements = new Map(), itemHe
     let top = 0;
     const rows = items.map((node) => {
       const children = node.children && node.open ? build(node.children, groupGap) : null;
-      const header = measurements.get(`header:${node.key}`) || headerHeight;
+      const header = measurements.get(`header:${node.key}`) || node.estimatedHeaderHeight || headerHeight;
       const height = node.children
         ? border * 2 + header + (children ? groupPadding * 2 + (children.height || node.emptyBodyHeight || 0) : 0)
-        : measurements.get(`item:${node.key}`) || itemHeight;
-      const row = { node, top, height, children, bodyOffset: border + header + groupPadding };
+        : measurements.get(`item:${node.key}`) || node.estimatedHeight || itemHeight;
+      const row = { node, top, height, children, headerHeight: header, bodyOffset: border + header + groupPadding };
       top += height + spacing;
       return row;
     });
@@ -63,7 +63,10 @@ export function measureVirtualTreeSlots(layout, rootRect) {
       top: top + row.top, bottom: top + row.top + row.height, left, right: left + width,
       width, height: row.height, cy: top + row.top + row.height / 2,
     }));
-    metrics.set(scopeId, { scopeId, containerRect, rects });
+    const headerRects = rects.map((rect, index) => ({ ...rect,
+      height: table.rows[index].headerHeight, bottom: rect.top + table.rows[index].headerHeight,
+    }));
+    metrics.set(scopeId, { scopeId, containerRect, rects, headerRects, gap: table.gap });
     for (const row of table.rows) if (row.children) {
       visit(row.children, row.node.key, top + row.top + row.bodyOffset, left + 6, Math.max(0, width - 12));
       const body = metrics.get(row.node.key);

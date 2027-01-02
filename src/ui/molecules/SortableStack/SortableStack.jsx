@@ -129,6 +129,7 @@ export function SortableStack({
   getKey,
   renderItem,
   onReorder,
+  onDropOutside = null,
   disabled = false,
   dragHandleSelector = '[data-bb-drag-handle], .bb-intro-card__grip, .bb-rx-item__grip, .bb-pm-grip',
   ignoreDragSelector = 'input, textarea, select, [data-no-drag], .bb-m3-btn, .bb-kebab-menu, .bb-inline-title, .bb-intro-card__portrait-btn',
@@ -307,6 +308,14 @@ export function SortableStack({
         cleanup();
         if (active) {
           swallowNextSyntheticClick();
+          if (typeof onDropOutside === 'function') {
+            const dropEl = document.elementFromPoint(ev.clientX, ev.clientY);
+            if (dropEl?.closest?.('[data-chat-drop-remove="true"]')) {
+              setDragState(null);
+              onDropOutside(items[index], { clientX: ev.clientX, clientY: ev.clientY });
+              return;
+            }
+          }
           const finalTarget = latestTargetIdx;
           if (finalTarget !== index) {
             setSettling(true);
@@ -341,7 +350,7 @@ export function SortableStack({
       window.addEventListener('pointercancel', onPointerCancel);
       window.addEventListener('keydown', onKeyDown, true);
     },
-    [disabled, items.length, dragHandleSelector, ignoreDragSelector, onReorder],
+    [disabled, items, dragHandleSelector, ignoreDragSelector, onReorder, onDropOutside],
   );
 
   const dropSlotBox =
@@ -349,7 +358,7 @@ export function SortableStack({
       ? computeDropSlotRect(dragState.sourceIndex, dragState.targetIndex, dragState.metrics)
       : null;
 
-  const canDrag = !disabled && items.length > 1;
+  const canDrag = !disabled && (items.length > 1 || typeof onDropOutside === 'function');
 
   return (
     <div

@@ -125,6 +125,7 @@ export function MediaGalleryStudio({
   const [tileSize, setTileSize] = useState(
     () => Number(readStorage(STORAGE_KEYS.tileSize, '116')) || 116,
   );
+  const [filtersDrawerOpen, setFiltersDrawerOpen] = useState(false);
 
   const [multiSelectActive, setMultiSelectActive] = useState(false);
   const [selectedUrls, setSelectedUrls] = useState(() => new Set());
@@ -836,6 +837,84 @@ export function MediaGalleryStudio({
   }, []);
 
   const isLoading = loadingFolders || loadingItems || uploading;
+  const toolbarCollapseThreshold = onClose && !previewOpen ? 792 : 752;
+  const isToolbarCompact = viewportMetrics.width < toolbarCollapseThreshold;
+  const hasActiveFilters = Boolean(searchQuery.trim() || mediaFilter !== 'all');
+
+  const filterControlsNode = (
+    <>
+      <div className="bb-mstudio-inline-search">
+        <Icon name="search" size={14} />
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search..."
+          autoComplete="off"
+        />
+        {searchQuery && (
+          <button
+            type="button"
+            className="bb-mstudio-clear-btn"
+            aria-label="Clear search"
+            onClick={() => setSearchQuery('')}
+          >
+            <Icon name="close" size={12} />
+          </button>
+        )}
+      </div>
+
+      <div className="bb-mstudio-pill-group" role="group" aria-label="Filter media type">
+        {[
+          { id: 'all', label: 'All' },
+          { id: 'image', label: 'Img' },
+          { id: 'video', label: 'Vid' },
+        ].map((opt) => (
+          <button
+            key={opt.id}
+            type="button"
+            className={`bb-mstudio-pill${mediaFilter === opt.id ? ' is-active' : ''}`}
+            onClick={() => {
+              setMediaFilter(opt.id);
+              setActiveIndex(0);
+              if (matrixViewportRef.current) matrixViewportRef.current.scrollTop = 0;
+            }}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="bb-mstudio-pill-group" role="group" aria-label="Sort media">
+        {[
+          { id: 'dateDesc', label: 'New' },
+          { id: 'dateAsc', label: 'Old' },
+          { id: 'nameAsc', label: 'A–Z' },
+        ].map((opt) => (
+          <button
+            key={opt.id}
+            type="button"
+            className={`bb-mstudio-pill${sortMode === opt.id ? ' is-active' : ''}`}
+            onClick={() => handleChangeSort(opt.id)}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+
+      <label className="bb-mstudio-size-slider" title={`Thumbnail size (${tileSize}px)`}>
+        <Icon name="grid" size={13} />
+        <input
+          type="range"
+          min={76}
+          max={200}
+          step={8}
+          value={tileSize}
+          onChange={handleChangeTileSize}
+        />
+      </label>
+    </>
+  );
 
   return (
     <div
@@ -844,7 +923,7 @@ export function MediaGalleryStudio({
         !sidebarOpen ? ' is-sidebar-collapsed' : ''
       }${!previewOpen ? ' is-preview-collapsed' : ''}${
         resizingPane ? ' is-pane-resizing' : ''
-      }`}
+      }${onClose ? ' has-close-btn' : ''}`}
       onDragOver={(e) => {
         if (Array.from(e.dataTransfer?.types || []).includes('Files')) {
           e.preventDefault();
@@ -865,6 +944,18 @@ export function MediaGalleryStudio({
     >
       {isLoading && (
         <ProgressIndicator variant="linear" size="sm" overlay="top" ariaLabel="Loading media" />
+      )}
+
+      {onClose && (
+        <button
+          type="button"
+          className="bb-mstudio-close-btn"
+          title="Close (Esc)"
+          aria-label="Close Media Gallery"
+          onClick={onClose}
+        >
+          <Icon name="close" size={16} />
+        </button>
       )}
 
       <input
@@ -1031,78 +1122,28 @@ export function MediaGalleryStudio({
           </div>
 
           <div className="bb-mstudio-toolbar__controls">
-            <div className="bb-mstudio-inline-search">
-              <Icon name="search" size={14} />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search..."
-                autoComplete="off"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  className="bb-mstudio-clear-btn"
-                  aria-label="Clear search"
-                  onClick={() => setSearchQuery('')}
-                >
-                  <Icon name="close" size={12} />
-                </button>
-              )}
-            </div>
-
-            <div className="bb-mstudio-pill-group" role="group" aria-label="Filter media type">
-              {[
-                { id: 'all', label: 'All' },
-                { id: 'image', label: 'Img' },
-                { id: 'video', label: 'Vid' },
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  className={`bb-mstudio-pill${mediaFilter === opt.id ? ' is-active' : ''}`}
-                  onClick={() => {
-                    setMediaFilter(opt.id);
-                    setActiveIndex(0);
-                    if (matrixViewportRef.current) matrixViewportRef.current.scrollTop = 0;
-                  }}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="bb-mstudio-pill-group" role="group" aria-label="Sort media">
-              {[
-                { id: 'dateDesc', label: 'New' },
-                { id: 'dateAsc', label: 'Old' },
-                { id: 'nameAsc', label: 'A–Z' },
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  className={`bb-mstudio-pill${sortMode === opt.id ? ' is-active' : ''}`}
-                  onClick={() => handleChangeSort(opt.id)}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-
-            <label className="bb-mstudio-size-slider" title={`Thumbnail size (${tileSize}px)`}>
-              <Icon name="grid" size={13} />
-              <input
-                type="range"
-                min={76}
-                max={200}
-                step={8}
-                value={tileSize}
-                onChange={handleChangeTileSize}
-              />
-            </label>
+            {!isToolbarCompact && filterControlsNode}
 
             <div className="bb-mstudio-toolbar__actions">
+              {isToolbarCompact && (
+                <span className="bb-mstudio-filter-toggle-wrap">
+                  <Button
+                    variant="b2"
+                    size="sm"
+                    icon="filter"
+                    active={filtersDrawerOpen}
+                    title={filtersDrawerOpen ? 'Hide Search & Filters' : 'Search, Filter & Sort'}
+                    aria-label={
+                      filtersDrawerOpen ? 'Hide Search & Filters' : 'Show Search, Filter & Sort'
+                    }
+                    aria-expanded={filtersDrawerOpen}
+                    onClick={() => setFiltersDrawerOpen((v) => !v)}
+                  />
+                  {hasActiveFilters && !filtersDrawerOpen && (
+                    <span className="bb-mstudio-filter-dot" aria-hidden="true" />
+                  )}
+                </span>
+              )}
               <Button
                 variant="b2"
                 size="sm"
@@ -1142,18 +1183,16 @@ export function MediaGalleryStudio({
                 title={previewOpen ? 'Hide Preview Pane' : 'Show Preview Pane'}
                 onClick={handleTogglePreview}
               />
-              {onClose && (
-                <Button
-                  variant="b2"
-                  size="sm"
-                  icon="close"
-                  title="Close (Esc)"
-                  onClick={onClose}
-                />
-              )}
             </div>
           </div>
         </header>
+
+        {/* Collapsible Search / Filter / Sort / Size drawer for compact widths */}
+        {isToolbarCompact && filtersDrawerOpen && (
+          <div className="bb-mstudio-filter-drawer" role="region" aria-label="Search and filters">
+            {filterControlsNode}
+          </div>
+        )}
 
         {/* Multi-select action bar */}
         {multiSelectActive && (

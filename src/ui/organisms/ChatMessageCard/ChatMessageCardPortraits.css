@@ -26,3 +26,120 @@
     min-height: 0;
   }
 }
+
+
+/* Group chat animated portrait swap & bottom-edge additional speakers stack */
+.bb-chat-msg-card__avatar {
+  overflow: visible;
+}
+
+.bb-chat-msg-card__avatar .bb-chat-msg-card__avatar-img {
+  border-radius: inherit;
+}
+
+/* Outgoing portrait exit layer — mirrors SplashScreen exit style ('mist' | 'oil' | 'fade') */
+.bb-chat-msg-card__portrait-exit {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.bb-chat-msg-card__portrait-exit-layer {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+.bb-chat-msg-card__portrait-exit-layer .bb-chat-msg-card__avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.bb-chat-msg-card__portrait-exit--fade .bb-chat-msg-card__portrait-exit-layer {
+  animation: bbGroupPortraitSplashFade 320ms
+    var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) forwards;
+}
+
+.bb-chat-msg-card__portrait-exit--shader .bb-chat-msg-card__portrait-exit-layer {
+  will-change: transform, opacity, filter;
+  transform: translate3d(
+    calc(var(--bb-portrait-drift, 0) * 6px),
+    calc(var(--bb-portrait-drift, 0) * -6px),
+    0
+  );
+  filter: blur(calc(var(--bb-portrait-drift, 0) * 2px));
+  opacity: calc(1 - var(--bb-portrait-fade, 0));
+  -webkit-mask-image: linear-gradient(
+    45deg,
+    transparent calc(var(--bb-portrait-wipe, -28%) - 26%),
+    #000 calc(var(--bb-portrait-wipe, -28%) + 26%)
+  );
+  mask-image: linear-gradient(
+    45deg,
+    transparent calc(var(--bb-portrait-wipe, -28%) - 26%),
+    #000 calc(var(--bb-portrait-wipe, -28%) + 26%)
+  );
+}
+
+.bb-chat-msg-card__portrait-mist-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+@keyframes bbGroupPortraitSplashFade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.bb-chat-msg-card__speaker-stack {
+  position: absolute;
+  left: 50%;
+  bottom: -10px;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.36));
+}
+
+.bb-chat-msg-card__speaker-stack .bb-avatar-stack__item {
+  animation: bbGroupSpeakerPop 260ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+
+@keyframes bbGroupPortraitFadeIn {
+  from {
+    opacity: 0.55;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes bbGroupSpeakerPop {
+  from {
+    opacity: 0;
+    transform: scale(0.4) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}

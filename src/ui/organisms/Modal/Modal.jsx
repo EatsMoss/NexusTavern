@@ -39,6 +39,8 @@ export function Modal({
   const modalId = useId();
   const overlayPressStartedRef = useRef(false);
   const frameRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const { isMobile } = useViewport();
 
   const {
@@ -59,16 +61,18 @@ export function Modal({
   });
 
   useMobileBackIntercept(Boolean(open && isMobile), () => {
-    onClose?.();
+    onCloseRef.current?.();
   });
 
   useEffect(() => {
     if (!open) return undefined;
-    openModalStack.push(modalId);
+    if (!openModalStack.includes(modalId)) {
+      openModalStack.push(modalId);
+    }
     const onKeyDown = (e) => {
       if (e.key === 'Escape' && openModalStack[openModalStack.length - 1] === modalId) {
         e.stopPropagation();
-        onClose?.();
+        onCloseRef.current?.();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -77,7 +81,7 @@ export function Modal({
       if (idx !== -1) openModalStack.splice(idx, 1);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [open, onClose, modalId]);
+  }, [open, modalId]);
 
   if (!rendered || typeof document === 'undefined') return null;
 

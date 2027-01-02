@@ -7,9 +7,18 @@ const EMPTY_KEYS = new Set();
 const signature = (table) => table.parts.map((part) => part.node ? `${part.node.key}:${part.children ? signature(part.children) : ''}` : `s${part.spacer}`).join('|');
 
 /** Windowed nested list that preserves existing group containers and measured row heights. */
-export function VirtualTree({ nodes, scrollRef, renderItem, renderGroup, resetKey = '', pinnedKeys = EMPTY_KEYS, overscan = 400,
-  listRef = null, metricsRef = null, slotProps = null, children = null, revealRequest = null, resetScroll = true }) {
+export function VirtualTree({ nodes, scrollRef: providedScrollRef = null, renderItem, renderGroup, resetKey = '', pinnedKeys = EMPTY_KEYS, overscan = 400,
+  listRef = null, metricsRef = null, slotProps = null, children = null, revealRequest = null, resetScroll = true,
+  className = '', layoutOptions = null }) {
   const rootRef = useRef(null);
+  const automaticScrollRef = useRef(null);
+  const scrollRef = providedScrollRef || automaticScrollRef;
+  useLayoutEffect(() => {
+    if (providedScrollRef) return;
+    let parent = rootRef.current?.parentElement;
+    while (parent && !/auto|scroll/.test(getComputedStyle(parent).overflowY)) parent = parent.parentElement;
+    automaticScrollRef.current = parent || document.scrollingElement;
+  }, [providedScrollRef]);
   const elements = useRef(new Map());
   const callbacks = useRef(new Map());
   const frame = useRef(0);
@@ -22,7 +31,7 @@ export function VirtualTree({ nodes, scrollRef, renderItem, renderGroup, resetKe
     if (!focusedKey) return pinnedKeys;
     return new Set([...pinnedKeys, focusedKey]);
   }, [pinnedKeys, focusedKey]);
-  const [geometry, setGeometry] = useState(() => ({ measurements: new Map(), gap: 8, groupGap: 4, headerHeight: 42, itemHeight: 48 }));
+  const [geometry, setGeometry] = useState(() => ({ measurements: new Map(), gap: 8, groupGap: 4, headerHeight: 42, itemHeight: 48, ...layoutOptions }));
   const [windowState, setWindowState] = useState({ scrollTop: 0, viewportHeight: 640 });
   const layout = useMemo(() => buildVirtualTreeLayout(nodes, geometry), [nodes, geometry]);
   const slice = useMemo(() => sliceVirtualTree(layout, { ...windowState, overscan, pinnedKeys: retainedKeys }), [layout, windowState, overscan, retainedKeys]);
@@ -50,7 +59,11 @@ export function VirtualTree({ nodes, scrollRef, renderItem, renderGroup, resetKe
     const invalidate = measuredWidth.current !== widthSignature;
     measuredWidth.current = widthSignature;
     if (invalidate || needsMeasurement.current) setGeometry((prev) => {
-      const next = { ...prev, gap: token('--bb-space-2', 8), groupGap: token('--bb-space-1', 4), headerHeight: token('--bb-list-row-height', 42) };
+      const next = { ...prev, ...layoutOptions,
+        gap: layoutOptions?.gap ?? token('--bb-space-2', 8),
+        groupGap: layoutOptions?.groupGap ?? token('--bb-space-1', 4),
+        headerHeight: layoutOptions?.headerHeight ?? token('--bb-list-row-height', 42),
+      };
       let changed = invalidate || next.gap !== prev.gap || next.groupGap !== prev.groupGap || next.headerHeight !== prev.headerHeight;
       const measurements = invalidate ? new Map() : new Map(prev.measurements);
       let sampledItem = false;
@@ -60,7 +73,7 @@ export function VirtualTree({ nodes, scrollRef, renderItem, renderGroup, resetKe
           measurements.set(key, height);
           changed = true;
         }
-        if (!sampledItem && key.startsWith('item:') && height > 0) {
+        if (!layoutOptions?.itemHeight && !sampledItem && key.startsWith('item:') && height > 0) {
           sampledItem = true;
           if (Math.abs(prev.itemHeight - height) > 0.5) changed = true;
           next.itemHeight = height;
@@ -69,7 +82,7 @@ export function VirtualTree({ nodes, scrollRef, renderItem, renderGroup, resetKe
       return changed ? { ...next, measurements } : prev;
     });
     needsMeasurement.current = false;
-    const scrollTop = Math.max(0, scroll.getBoundingClientRect().top - root.getBoundingClientRect().top);
+    const scrollTop = Math.max(0, (scroll === document.scrollingElement ? 0 : scroll.getBoundingClientRect().top) - root.getBoundingClientRect().top);
     const viewportHeight = scroll.clientHeight || 640;
     const current = latest.current;
     const nextSlice = sliceVirtualTree(current.layout, { scrollTop, viewportHeight, overscan: current.overscan, pinnedKeys: current.pinnedKeys });
@@ -78,7 +91,7 @@ export function VirtualTree({ nodes, scrollRef, renderItem, renderGroup, resetKe
       signatureRef.current = nextSignature;
       setWindowState({ scrollTop, viewportHeight });
     }
-  }, [scrollRef]);
+  }, [scrollRef, layoutOptions]);
   const schedule = useCallback(() => {
     if (!frame.current) frame.current = requestAnimationFrame(measure);
   }, [measure]);
@@ -110,7 +123,8 @@ export function VirtualTree({ nodes, scrollRef, renderItem, renderGroup, resetKe
     const root = rootRef.current;
     const row = findVirtualTreeRow(layout, revealRequest.key);
     if (!scroll || !root || !row) return;
-    const rootOffset = root.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop;
+    const rootOffset = root.getBoundingClientRect().top
+      - (scroll === document.scrollingElement ? 0 : scroll.getBoundingClientRect().top) + scroll.scrollTop;
     const scrollTop = computeVirtualTreeRevealScroll(row, scroll.scrollTop, scroll.clientHeight, rootOffset);
     scroll.scrollTop = scrollTop;
     setWindowState({ scrollTop: Math.max(0, scrollTop - rootOffset), viewportHeight: scroll.clientHeight || 640 });
@@ -119,6 +133,7 @@ export function VirtualTree({ nodes, scrollRef, renderItem, renderGroup, resetKe
   }, [revealRequest, layout, scrollRef, schedule]);
   useEffect(() => {
     const scroll = scrollRef.current;
+    const scrollTarget = scroll === document.scrollingElement ? window : scroll;
     const ro = new ResizeObserver(() => {
       needsMeasurement.current = true;
       schedule();
@@ -126,12 +141,12 @@ export function VirtualTree({ nodes, scrollRef, renderItem, renderGroup, resetKe
     observer.current = ro;
     if (scroll) ro.observe(scroll);
     for (const element of elements.current.values()) ro.observe(element);
-    scroll?.addEventListener('scroll', schedule, { passive: true });
+    scrollTarget?.addEventListener('scroll', schedule, { passive: true });
     schedule();
     return () => {
       ro.disconnect();
       observer.current = null;
-      scroll?.removeEventListener('scroll', schedule);
+      scrollTarget?.removeEventListener('scroll', schedule);
       cancelAnimationFrame(frame.current);
       frame.current = 0;
     };
@@ -144,8 +159,7 @@ export function VirtualTree({ nodes, scrollRef, renderItem, renderGroup, resetKe
     const props = slotProps?.(node, scopeId, positions.get(node.key)) || {};
     if (node.children) {
       const group = renderGroup(node, part.children ? render(part.children, node.key) : null, measuredRef(`header:${node.key}`));
-      return slotProps ? <div key={node.key} data-virtual-key={node.key} {...props}>{group}</div>
-        : <React.Fragment key={node.key}>{group}</React.Fragment>;
+      return <div key={node.key} data-virtual-key={node.key} {...props}>{group}</div>;
     }
     return <div key={node.key} data-virtual-key={node.key} ref={measuredRef(`item:${node.key}`)}
       {...props} className={['bb-virtual-tree__item', props.className].filter(Boolean).join(' ')}>{renderItem(node)}</div>;
@@ -159,7 +173,8 @@ export function VirtualTree({ nodes, scrollRef, renderItem, renderGroup, resetKe
     indexNodes(nodes);
     return result;
   }, [nodes]);
-  return <div ref={(element) => { rootRef.current = element; if (listRef) listRef.current = element; }} className="bb-virtual-tree"
+  return <div ref={(element) => { rootRef.current = element; if (listRef) listRef.current = element; }}
+    className={['bb-virtual-tree', className].filter(Boolean).join(' ')} style={layoutOptions ? { gap: geometry.gap } : undefined}
     onFocusCapture={(event) => setFocusedKey(event.target.closest('[data-virtual-key]')?.dataset.virtualKey || null)}
     onBlurCapture={(event) => {
       if (!event.currentTarget.contains(event.relatedTarget)) setFocusedKey(null);

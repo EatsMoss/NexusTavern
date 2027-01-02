@@ -14,6 +14,10 @@ import {
   DEFAULT_AUTO_START_SUMMARY_PROMPT,
 } from '@core/chats/chatAutoTitle.js';
 import {
+  DEFAULT_GROUP_SYSTEM_PROMPT,
+  normalizeGroupPromptSettings,
+} from '@core/groups/groupPromptModel.js';
+import {
   normalizePromptModelFilter,
   hasActivePromptModelFilter,
   serializePromptModelFilterForStorage,
@@ -66,6 +70,7 @@ export const MESSAGE_RECAP_CLOSING_PROMPT_ID = '__nexus_ext_message_recap_closin
 export const AUTO_TITLE_INSTRUCTION_PROMPT_ID = '__nexus_ext_auto_title_instruction__';
 export const AUTO_TITLE_NUDGE_PROMPT_ID = '__nexus_ext_auto_title_nudge__';
 export const AUTO_TITLE_START_SUMMARY_PROMPT_ID = '__nexus_ext_auto_title_start_summary__';
+export const GROUP_CHAT_SYSTEM_PROMPT_ID = '__nexus_ext_group_chat_rules__';
 
 const TRIM_LEADING_WS_AND_BRAILLE_RE = /^[\s\u2800\u200B\uFEFF]+/u;
 const LEADING_PROMPT_EMOJI_RE =
@@ -1017,6 +1022,44 @@ export function buildExtensionInjectedPrompts(tokenContext = null) {
     }
   }
 
+  const activeGroup = tokenContext?.activeGroup;
+  if (activeGroup) {
+    const groupSettings = normalizeGroupPromptSettings(activeGroup);
+    const content = String(groupSettings.systemPrompt || '').trim();
+    const promptObj = {
+      identifier: GROUP_CHAT_SYSTEM_PROMPT_ID,
+      name: 'Group Chat: Character Tag Rules',
+      role: 'system',
+      content: groupSettings.systemPrompt,
+      defaultContent: DEFAULT_GROUP_SYSTEM_PROMPT,
+      enabled: groupSettings.systemPromptEnabled,
+      marker: false,
+      system_prompt: false,
+      isExtensionInject: true,
+      extensionId: 'group-chat',
+      extensionVariant: 'opening',
+      extensionName: 'Group Chat',
+      extensionIcon: 'users',
+      injection_position: 0,
+      injection_depth: 0,
+      injection_order: 99,
+    };
+    entries.push({
+      id: GROUP_CHAT_SYSTEM_PROMPT_ID,
+      extensionId: 'group-chat',
+      extensionName: 'Group Chat',
+      extensionIcon: 'users',
+      slotAnchor: 'before_chat_history',
+      placementMode: 'before_history',
+      placementSummary: 'Start of Chat (before Chat History)',
+      purposeText:
+        'Instructs the model to append <replied_chars>Name1, Name2</replied_chars> at the end of each reply (stripped from chat history) so portraits and speaker stacks update automatically.',
+      configPath: 'Click row to edit here, or manage in the Group Chat panel',
+      prompt: promptObj,
+      tokens: estimateTextTokens(content, tokenContext),
+    });
+  }
+
   return entries;
 }
 
@@ -1038,6 +1081,20 @@ export function buildExtensionPromptConfigPatch(updatedPrompt = null) {
     if (id === AUTO_TITLE_START_SUMMARY_PROMPT_ID) {
       return { extensionId: 'auto-title', patch: { startSummaryEnabled: updatedPrompt.enabled } };
     }
+    if (id === GROUP_CHAT_SYSTEM_PROMPT_ID) {
+      return { extensionId: 'group-chat', patch: { systemPromptEnabled: updatedPrompt.enabled } };
+    }
+  }
+  if (id === GROUP_CHAT_SYSTEM_PROMPT_ID) {
+    return {
+      extensionId: 'group-chat',
+      patch: {
+        systemPrompt: String(updatedPrompt.content ?? ''),
+        ...(typeof updatedPrompt.enabled === 'boolean'
+          ? { systemPromptEnabled: updatedPrompt.enabled }
+          : {}),
+      },
+    };
   }
   if (id === MESSAGE_RECAP_OPENING_PROMPT_ID) {
     const isDepth = Number(updatedPrompt.injection_position) === 1;

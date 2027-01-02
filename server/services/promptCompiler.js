@@ -10,10 +10,22 @@ import { isComfyImageMessage, resolvePromptAttachments } from './promptAttachmen
 import path from 'node:path';
 import { promptGap } from '../../src/core/chats/ephemeralPrompts.js';
 import { getFullCharacterCard, readUserSettings } from './cardStore.js';
+import { getGroupById } from './groupStore.js';
+import {
+  buildGroupCharacterCards,
+  buildGroupSystemInstruction,
+  normalizeGroupPromptSettings,
+} from '../../src/core/groups/groupPromptModel.js';
+import { stripGroupCharacterTags } from '../../src/core/groups/groupReplyParser.js';
+import {
+  hasLiquidSyntax,
+  renderLiquidTemplateSafe,
+} from '../../src/core/macros/liquidEngine.js';
 import { matchesCharacterConnection } from './characterIdentity.js';
 import {
   resolveChatFilePath,
   readParsedJsonlChat,
+  mergeGroupPastChatMetadata,
   resolveChatPersonaState,
   resolveStAssetDiskPath,
 } from './chatStore.js';
@@ -355,6 +367,9 @@ function applyOverrideWithOriginal(presetPromptText, cardOverrideText, forbidOve
 export function compileChatPrompt(options = {}) {
   const {
   characterAvatar = '',
+  isGroup = false,
+  groupId = '',
+  groupOverride = null,
   cardOverride = null,
   chatFileName = '',
   messagesOverride = null,
@@ -417,21 +432,70 @@ export function compileChatPrompt(options = {}) {
     ? normalizeAutoTitleConfig(autoTitleOverride)
     : readAutoTitleConfig();
 
-  // 1. Load character card (disk or live unsaved override)
-  const diskCard = characterAvatar ? getFullCharacterCard(characterAvatar) : null;
-  const card = cardOverride
-    ? { ...(diskCard || {}), ...cardOverride }
-    : diskCard || buildFallbackCard(null);
+  const customizationCfg = readCustomizationConfig();
+  const aiCfg = customizationCfg.chatAndAi;
+
+  // 1. Load character card or Group Chat roster
+  const resolvedGroupId = isGroup ? String(groupId || characterAvatar || '').trim() : String(groupId || '').trim();
+  const isGroupChat = Boolean(isGroup || resolvedGroupId);
+  const groupRecord = isGroupChat
+    ? (groupOverride || (resolvedGroupId ? getGroupById(resolvedGroupId) : null))
+    : null;
+  const groupSettings = isGroupChat ? normalizeGroupPromptSettings(groupRecord || {}) : null;
+
+  let groupCardsResult = null;
+  let groupExtraCards = [];
+  let card;
+  if (isGroupChat && groupRecord) {
+    const scenarioCardObj = groupSettings.scenarioCard
+      ? getFullCharacterCard(groupSettings.scenarioCard)
+      : null;
+    const memberCards = (Array.isArray(groupRecord.members) ? groupRecord.members : [])
+      .map((avatar) => getFullCharacterCard(avatar))
+      .filter(Boolean);
+    groupCardsResult = buildGroupCharacterCards(memberCards, {
+      scenarioCard: scenarioCardObj,
+      disabledMembers: groupRecord.disabledMembers || [],
+      scenarioOverride: groupSettings.scenarioOverride,
+      subprompts: aiCfg.groupChat?.subprompts ?? groupSettings.subprompts,
+      excludeExamples: aiCfg.groupChat?.excludeExamples ?? groupSettings.excludeExamples,
+      joinPrefix: groupSettings.joinPrefix,
+      joinSuffix: groupSettings.joinSuffix,
+      groupName: groupRecord.name || '',
+      liquidTemplates: aiCfg.liquidTemplates || null,
+    });
+    groupExtraCards = [
+      ...(scenarioCardObj ? [scenarioCardObj] : []),
+      ...(groupCardsResult.activeMembers || []).map((m) => m.card).filter(Boolean),
+    ];
+    card = {
+      ...buildFallbackCard(null),
+      name: groupRecord.name || 'Group',
+      nickname: groupRecord.name || 'Group',
+      avatar: groupRecord.id,
+      description: groupCardsResult.description,
+      personality: groupCardsResult.personality,
+      scenario: groupCardsResult.scenario,
+      mes_example: groupCardsResult.examples,
+    };
+  } else {
+    const diskCard = characterAvatar ? getFullCharacterCard(characterAvatar) : null;
+    card = cardOverride
+      ? { ...(diskCard || {}), ...cardOverride }
+      : diskCard || buildFallbackCard(null);
+  }
 
   // 2. Load full `.jsonl` chat from disk (bypassing client Tail-First window)
   let chatHeader = { chat_metadata: {} };
   let rawChatMessages = [];
 
-  if (characterAvatar && chatFileName) {
-    const resolved = resolveChatFilePath(characterAvatar, chatFileName, false);
+  if ((characterAvatar || resolvedGroupId) && chatFileName) {
+    const resolved = resolveChatFilePath(characterAvatar || resolvedGroupId, chatFileName, isGroupChat);
     const parsedChat = readParsedJsonlChat(resolved.filePath);
     if (parsedChat) {
-      chatHeader = parsedChat.header || { chat_metadata: {} };
+      chatHeader = isGroupChat
+        ? mergeGroupPastChatMetadata(parsedChat.header, resolvedGroupId, chatFileName)
+        : parsedChat.header || { chat_metadata: {} };
       rawChatMessages = Array.isArray(parsedChat.messages) ? parsedChat.messages : [];
     }
   }
@@ -493,9 +557,6 @@ export function compileChatPrompt(options = {}) {
   const { maxContext, maxTokens, tokenBudget } = resolvePromptTokenBudget(oaiData);
 
   // 4. Build Macro Context
-  const customizationCfg = readCustomizationConfig();
-  const aiCfg = customizationCfg.chatAndAi;
-
   const initialMacroContext = buildMacroContext({
     card, messages: rawChatMessages, metadata: chatHeader?.chat_metadata || {}, settings,
     userName, modelId: activeModelContext.modelId,
@@ -535,6 +596,9 @@ export function compileChatPrompt(options = {}) {
       const isUser = Boolean(m.is_user);
       const rawText = extractJsonlMessageText(m);
       let cleanText = !isUser && cotActive ? stripReasoningFromHistoryText(rawText) : rawText;
+      if (!isUser) {
+        cleanText = stripGroupCharacterTags(cleanText);
+      }
       cleanText = applyTextFormattingRules(cleanText, {
         trimSpaces: aiCfg.trimSpaces,
         collapseNewlines: aiCfg.collapseNewlines,
@@ -620,6 +684,8 @@ export function compileChatPrompt(options = {}) {
   const effectiveGenerationType = generationType || (continueMode ? 'continue' : 'normal');
   const loreContext = {
     card,
+    extraCards: isGroupChat ? groupExtraCards : [],
+    extraWorldNames: isGroupChat && groupSettings?.lorebook ? [groupSettings.lorebook] : [],
     settings,
     chatMetadata: chatHeader?.chat_metadata || {},
     personaLorebook: persona.lorebook || '',
@@ -642,9 +708,12 @@ export function compileChatPrompt(options = {}) {
   });
   macroCtx.outlets = worldInfo.outlets || {};
 
-  // Resolve shared Regex rules matching the current character or preset.
+  // Resolve shared Regex rules matching the current character (or group members) or preset.
   const activeRegexScripts = resolveActiveRegexScriptsServer({
     card,
+    extraCardAvatars: isGroupChat
+      ? groupExtraCards.map((c) => c?.avatar).filter(Boolean)
+      : [],
     presetName: activePresetName,
     settings,
   });
@@ -749,6 +818,47 @@ export function compileChatPrompt(options = {}) {
     });
   };
 
+  const liquidGlobalEnabled = Boolean(
+    aiCfg.liquidTemplates?.enabled && aiCfg.liquidTemplates?.evaluateGlobalPrompts,
+  );
+  const globalLiquidCtx = liquidGlobalEnabled
+    ? {
+        user: userName,
+        char: charName,
+        group: groupRecord?.name || '',
+        is_group: isGroupChat,
+        persona: resolvedPersonaDesc,
+        description: resolvedCharDesc,
+        personality: resolvedCharPers,
+        scenario: resolvedCharScen,
+        members: groupCardsResult?.activeMemberNames || [charName],
+        characters: (groupCardsResult?.activeMembers || [{ avatar: card.avatar, name: charName, card }]).map((m) => ({
+          id: m.avatar || '',
+          name: m.name || '',
+          nickname: String(m.card?.nickname || ''),
+          description: String(m.card?.description || ''),
+          personality: String(m.card?.personality || ''),
+          scenario: String(m.card?.scenario || ''),
+          mes_example: String(m.card?.mes_example || ''),
+        })),
+        messages: normalizedHistoryAll.map((m) => ({
+          role: m.role,
+          sender: m.speakerName,
+          content: m.rawContent,
+          text: m.rawContent,
+        })),
+      }
+    : null;
+
+  const resolvePromptText = (rawText, ctx) => {
+    let text = String(rawText ?? '');
+    if (liquidGlobalEnabled && hasLiquidSyntax(text)) {
+      const rendered = renderLiquidTemplateSafe(text, globalLiquidCtx);
+      if (rendered.ok) text = rendered.output;
+    }
+    return resolveMacros(text, ctx);
+  };
+
   for (const p of effectiveOrderedPrompts) {
     if (!p || !p.enabled) continue;
     const id = p.identifier;
@@ -820,8 +930,20 @@ export function compileChatPrompt(options = {}) {
           });
         }
         if (card.mes_example && aiCfg.exampleMessagesBehavior !== 'strip') {
-          for (const ex of parseMesExampleBlocks(card.mes_example, macroCtx)) {
-            pushEntry(bucket, { ...ex, source: 'dialogueExamples' });
+          if (isGroupChat) {
+            const resolvedGroupExamples = resolveMacros(card.mes_example, macroCtx).trim();
+            if (resolvedGroupExamples) {
+              pushEntry(bucket, {
+                role: itemRole,
+                content: resolvedGroupExamples,
+                label: 'Group Dialogue Examples',
+                source: 'dialogueExamples',
+              });
+            }
+          } else {
+            for (const ex of parseMesExampleBlocks(card.mes_example, macroCtx)) {
+              pushEntry(bucket, { ...ex, source: 'dialogueExamples' });
+            }
           }
         }
         if (worldInfo.emBottomText) {
@@ -859,10 +981,29 @@ export function compileChatPrompt(options = {}) {
 
     pushRelativeOrDepth(p, bucket, {
       role: itemRole,
-      content: resolveMacros(rawPromptContent, { ...macroCtx, sourceId: `prompt:${id}`, original: p.content || '' }),
+      content: resolvePromptText(rawPromptContent, { ...macroCtx, sourceId: `prompt:${id}`, original: p.content || '' }),
       label: p.name || id,
       source: Number(p.injection_position) === 1 ? 'promptManagerDepth' : id,
     });
+  }
+
+  // 7.4. Group Chat multi-speaker system instruction (no `respond as <char>` nudge needed)
+  const groupSystemPromptEnabled = aiCfg.groupChat?.systemPromptEnabled ?? groupSettings?.systemPromptEnabled;
+  if (isGroupChat && groupRecord && groupSystemPromptEnabled) {
+    const rawGroupInstruction = buildGroupSystemInstruction({
+      systemPrompt: groupSettings.systemPrompt,
+      groupName: groupRecord.name,
+      activeMemberNames: groupCardsResult?.activeMemberNames || [],
+    });
+    const resolvedGroupInstruction = resolveMacros(rawGroupInstruction, macroCtx).trim();
+    if (resolvedGroupInstruction) {
+      pushEntry(preHistoryMessages, {
+        role: 'system',
+        content: resolvedGroupInstruction,
+        label: 'Group Chat: Multi-Speaker Rules',
+        source: 'groupChatRules',
+      });
+    }
   }
 
   // 7.4. Author's Note + Before/After Author's Note World Info positions (ST `position 2 & 3`)
@@ -1401,6 +1542,19 @@ export function compileChatPrompt(options = {}) {
     presetName: activePresetName,
     charName,
     userName,
+    ...(isGroupChat && groupRecord
+      ? {
+          isGroup: true,
+          groupId: groupRecord.id,
+          groupName: groupRecord.name,
+          groupMembers: (groupCardsResult?.activeMembers || []).map((m) => ({
+            avatar: m.avatar,
+            name: m.name,
+            nickname: m.card?.nickname || '',
+          })),
+          groupSettings,
+        }
+      : { isGroup: false }),
     samplers: {
       temperature: Number(oaiData.temperature ?? 1),
       top_p: Number(oaiData.top_p ?? 1),

@@ -1,0 +1,92 @@
+/* ==========================================================================
+   NEXUSTAVERN — TOPBAR CHAT INFO & GROUP POPOVER (M3 Surface)
+   ========================================================================== */
+
+.bb-chat-pop {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 76vh;
+  min-height: 0;
+  color: var(--md-sys-color-on-surface);
+  background: var(--bb-sheet-bg, var(--md-sys-color-surface-container-high));
+}
+
+.bb-chat-pop__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bb-space-2, 8px);
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-sheet-header-bg, var(--md-sys-color-surface-container));
+  flex: 0 0 auto;
+}
+
+.bb-chat-pop__title {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.bb-chat-pop__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.bb-chat-pop__meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-sheet-well-bg, var(--md-sys-color-surface-container-low));
+  flex: 0 0 auto;
+}
+
+.bb-chat-pop__persona {
+  flex: 0 1 auto;
+  max-width: min(100%, 168px);
+  margin-inline-end: auto;
+  padding-inline-start: 0;
+}
+
+.bb-chat-pop__lorebooks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px 12px;
+  min-width: 0;
+}
+
+.bb-chat-pop__lorebook-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--bb-caption-size, 11px);
+  font-weight: 600;
+}
+
+.bb-chat-pop__lorebook-card {
+  display: flex;
+  min-width: 0;
+  min-height: 58px;
+  padding: 6px 10px 6px 7px;
+  border-radius: var(--bb-control-radius, 8px);
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
+  box-sizing: border-box;
+}
+
+.bb-chat-pop__group-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 54vh;
+}
+
+.bb-chat-pop__group-body {
+  padding: 10px 14px 12px;
+}

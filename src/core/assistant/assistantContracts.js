@@ -13,7 +13,7 @@ export function isAssistantAvatar(value) {
 }
 
 export const ASSISTANT_LOREBOOK_EXAMPLE_PROMPT =
-  'Help me build a detailed lorebook for Deltarune covering main characters, locations, mechanics, and key story lore.';
+  'Help me build a detailed lorebook covering main characters, locations, mechanics, and key story lore.';
 
 export const ASSISTANT_APP_QUESTION_PROMPT =
   'What can you help me do inside NexusTavern, and how do lorebooks and app settings work here?';

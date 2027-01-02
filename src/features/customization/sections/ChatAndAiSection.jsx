@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { CHAT_PORTRAIT_SCALE } from '@core/chats/chatPortraitPresentation.js';
 import { maybePlayCompletionChime, maybePlayGenerationErrorChime } from '@core/customization/customizationRuntimeStore.js';
 import {
@@ -6,18 +6,32 @@ import {
   STREAMING_TIMEOUT_LIMITS,
 } from '@core/customization/streamingTimeoutSettings.js';
 import {
+  DEFAULT_GROUP_LIQUID_TEMPLATES,
+  normalizeLiquidTemplateSettings,
+  validateLiquidTemplate,
+} from '@core/macros/liquidEngine.js';
+import {
   Icon,
   Badge,
+  BookmarkRibbons,
   Button,
   Dropdown,
   FilterChipStrip,
   Slider,
+  Textarea,
   SettingsGroup,
   SettingsCard,
   SettingsExpander,
   SettingsSubRow,
   HelpTooltip,
 } from '@ui/index.js';
+
+const LIQUID_GROUP_SLOT_TABS = [
+  { id: 'description', label: 'Descriptions' },
+  { id: 'personality', label: 'Personalities' },
+  { id: 'scenario', label: 'Scenarios' },
+  { id: 'examples', label: 'Examples' },
+];
 
 const ENTER_SEND_OPTIONS = [
   { value: 'enter', label: 'Enter' },
@@ -75,10 +89,34 @@ export function ChatAndAiSection({
   const { config, updateConfig } = customization;
   const ai = config.chatAndAi;
   const cache = ai.promptCaching;
+  const groupChat = ai.groupChat || { subprompts: true, excludeExamples: false, systemPromptEnabled: true };
+  const liquid = normalizeLiquidTemplateSettings(ai.liquidTemplates);
+  const [activeLiquidSlot, setActiveLiquidSlot] = useState('description');
 
   const patchAi = (patch) => updateConfig({ chatAndAi: patch });
   const patchCache = (patch) =>
     updateConfig({ chatAndAi: { promptCaching: patch } });
+  const patchGroupChat = (patch) =>
+    updateConfig({ chatAndAi: { groupChat: { ...groupChat, ...patch } } });
+  const patchLiquid = (patch) =>
+    updateConfig({
+      chatAndAi: {
+        liquidTemplates: {
+          ...liquid,
+          ...patch,
+          ...(patch.groupTemplates
+            ? { groupTemplates: { ...liquid.groupTemplates, ...patch.groupTemplates } }
+            : {}),
+        },
+      },
+    });
+  const activeLiquidValue =
+    liquid.groupTemplates?.[activeLiquidSlot] ??
+    DEFAULT_GROUP_LIQUID_TEMPLATES[activeLiquidSlot] ??
+    '';
+  const activeLiquidValidation = liquid.enabled
+    ? validateLiquidTemplate(activeLiquidValue)
+    : { ok: true, error: null };
   const show = (key) => !visibleKeys || visibleKeys.has(key);
   const showAnyInput =
     show('chat-enter-send') ||
@@ -643,6 +681,134 @@ export function ChatAndAiSection({
                 checked={Boolean(cache.enableOnProxies)}
                 onToggle={(enableOnProxies) => patchCache({ enableOnProxies })}
               />
+          </SettingsExpander>
+        </SettingsGroup>
+      )}
+
+      {show('ai-group-prompt') && (
+        <SettingsGroup
+          title="Group Prompt Assembly"
+          description="Controls how active member cards and dynamic portrait tags are packaged into group chat prompts."
+        >
+          <SettingsCard
+            icon="sparkles"
+            title="Section instructions (SubPrompts)"
+            description="Add concise AI guidance headers to character description, personality, scenario, and example blocks."
+            checked={Boolean(groupChat.subprompts)}
+            onToggle={(subprompts) => patchGroupChat({ subprompts })}
+          />
+          <SettingsCard
+            icon="scissors"
+            title="Exclude dialogue examples"
+            description="Strip character dialogue example blocks from group prompts to save context tokens."
+            checked={Boolean(groupChat.excludeExamples)}
+            onToggle={(excludeExamples) => patchGroupChat({ excludeExamples })}
+          />
+          <SettingsCard
+            icon="users"
+            title="Character portrait tags (<replied_chars>)"
+            description="Ask the model to append <replied_chars>Name1, Name2</replied_chars> at the end of each reply (never sent in chat history) to drive dynamic portraits and speaker stacks."
+            checked={Boolean(groupChat.systemPromptEnabled)}
+            onToggle={(systemPromptEnabled) => patchGroupChat({ systemPromptEnabled })}
+          />
+        </SettingsGroup>
+      )}
+
+      {show('ai-liquid-templates') && (
+        <SettingsGroup title="Prompt Templates (LiquidJS)">
+          <SettingsExpander
+            title="LiquidJS Template Engine"
+            description="Enable {% if %}, {% for %}, and custom LiquidJS card wrappers for group chats and prompts"
+            checked={Boolean(liquid.enabled)}
+            onToggle={(enabled) => patchLiquid({ enabled })}
+            defaultOpen={Boolean(liquid.enabled)}
+            forceOpen={forceOpen}
+            tooltip={
+              <HelpTooltip
+                placement="top"
+                ariaLabel="How LiquidJS Prompt Templates work"
+                content={
+                  <div className="bb-m3-tooltip-detail">
+                    <div className="bb-m3-tooltip-detail__head">
+                      <Icon name="code" size={13} />
+                      <span>LiquidJS Prompt Templates</span>
+                    </div>
+                    <div className="bb-m3-tooltip-detail__row">
+                      <span className="bb-m3-tooltip-detail__label">Compatibility</span>
+                      <span className="bb-m3-tooltip-detail__value">
+                        Legacy SillyTavern macros (&#123;&#123;char&#125;&#125;, &#123;&#123;user&#125;&#125;,
+                        &#123;&#123;random:...&#125;&#125;, &#123;&#123;setvar::...&#125;&#125;) remain 100% compatible.
+                      </span>
+                    </div>
+                    <div className="bb-m3-tooltip-detail__row">
+                      <span className="bb-m3-tooltip-detail__label">Variables</span>
+                      <span className="bb-m3-tooltip-detail__value bb-m3-tooltip-detail__value--mono">
+                        characters, members, group, user, char, persona, scenario_override, messages, settings
+                      </span>
+                    </div>
+                    <div className="bb-m3-tooltip-detail__row">
+                      <span className="bb-m3-tooltip-detail__label">Fallback</span>
+                      <span className="bb-m3-tooltip-detail__value">
+                        Syntax errors never break generation — the compiler falls back cleanly to the default output.
+                      </span>
+                    </div>
+                  </div>
+                }
+              />
+            }
+          >
+            <SettingsSubRow
+              title="Evaluate Liquid in All Prompts"
+              description="Allow LiquidJS tags and filters inside Prompt Manager entries across both solo and group chats"
+              disabled={!liquid.enabled}
+              checked={Boolean(liquid.evaluateGlobalPrompts)}
+              onToggle={(evaluateGlobalPrompts) => patchLiquid({ evaluateGlobalPrompts })}
+            />
+            <SettingsSubRow
+              title="Group Chat Card Templates"
+              description="Customize the LiquidJS wrappers used to assemble active member descriptions, personalities, scenarios, and dialogue examples"
+              disabled={!liquid.enabled}
+              control={
+                <Button
+                  variant="b2"
+                  size="sm"
+                  disabled={!liquid.enabled}
+                  onClick={() =>
+                    patchLiquid({
+                      groupTemplates: { ...DEFAULT_GROUP_LIQUID_TEMPLATES },
+                    })
+                  }
+                >
+                  Reset Defaults
+                </Button>
+              }
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '6px' }}>
+                <BookmarkRibbons
+                  variant="secondary"
+                  ariaLabel="Group card LiquidJS template slot"
+                  tabs={LIQUID_GROUP_SLOT_TABS}
+                  activeId={activeLiquidSlot}
+                  onChange={setActiveLiquidSlot}
+                />
+                <Textarea
+                  monospace
+                  rows={10}
+                  disabled={!liquid.enabled}
+                  value={activeLiquidValue}
+                  onChange={(e) =>
+                    patchLiquid({
+                      groupTemplates: { [activeLiquidSlot]: e.target.value },
+                    })
+                  }
+                />
+                {!activeLiquidValidation.ok && (
+                  <Badge variant="danger" size="sm">
+                    Syntax error: {activeLiquidValidation.error}
+                  </Badge>
+                )}
+              </div>
+            </SettingsSubRow>
           </SettingsExpander>
         </SettingsGroup>
       )}

@@ -17,6 +17,10 @@ import {
   DEFAULT_STREAMING_TIMEOUT_SETTINGS,
   normalizeStreamingTimeoutSettings,
 } from './streamingTimeoutSettings.js';
+import {
+  DEFAULT_LIQUID_TEMPLATE_SETTINGS,
+  normalizeLiquidTemplateSettings,
+} from '../macros/liquidEngine.js';
 
 export const DEFAULT_THEME_PRESET_ID = 'indigo-slate';
 
@@ -506,6 +510,19 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
       enableOnProxies: true,
     },
 
+    // Group Chat Prompt Assembly Defaults
+    groupChat: {
+      subprompts: true,
+      excludeExamples: false,
+      systemPromptEnabled: true,
+    },
+
+    // LiquidJS Prompt Templates (Global + Group Chat Card Formatting)
+    liquidTemplates: {
+      ...DEFAULT_LIQUID_TEMPLATE_SETTINGS,
+      groupTemplates: { ...DEFAULT_LIQUID_TEMPLATE_SETTINGS.groupTemplates },
+    },
+
     // Audio Notification
     playCompletionSound: true,
     playErrorSound: true,
@@ -719,6 +736,23 @@ function normalizeChatAndAiBlock(rawAi = {}, defAi) {
       ttl: rawCache.ttl === '1h' ? '1h' : '5m',
       enableOnProxies: typeof rawCache.enableOnProxies === 'boolean' ? rawCache.enableOnProxies : defCache.enableOnProxies,
     },
+
+    groupChat: {
+      subprompts:
+        typeof rawAi.groupChat?.subprompts === 'boolean'
+          ? rawAi.groupChat.subprompts
+          : defAi.groupChat.subprompts,
+      excludeExamples:
+        typeof rawAi.groupChat?.excludeExamples === 'boolean'
+          ? rawAi.groupChat.excludeExamples
+          : defAi.groupChat.excludeExamples,
+      systemPromptEnabled:
+        typeof rawAi.groupChat?.systemPromptEnabled === 'boolean'
+          ? rawAi.groupChat.systemPromptEnabled
+          : defAi.groupChat.systemPromptEnabled,
+    },
+
+    liquidTemplates: normalizeLiquidTemplateSettings(rawAi.liquidTemplates),
 
     playCompletionSound: pickBool('playCompletionSound'),
     playErrorSound: pickBool('playErrorSound'),

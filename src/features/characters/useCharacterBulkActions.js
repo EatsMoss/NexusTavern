@@ -1,5 +1,6 @@
 import { useEffect, useCallback, useMemo } from 'react';
 import { createTag, bulkSetCardTags, createGroupChat, deleteCharacterCards, downloadCharacterCardsZip, isDemoCardId } from '@core/cards/cardsApi.js';
+import { formatGroupName } from '@core/groups/groupPromptModel.js';
 import { isCardInPinnedEntries } from './usePinnedLayout.js';
 
 /**
@@ -264,16 +265,15 @@ export function useCharacterBulkActions({ sessionState, libraryView, library, li
   const handleOpenCreateGroupModal = useCallback(() => {
       setMultiSelectSubpopover(null);
       if (selectedCharacterCards.length > 0) {
-        const previewNames = selectedCharacterCards
-          .slice(0, 3)
-          .map((c) => c.name)
-          .join(', ');
-        const defaultName = `Group: ${previewNames}${
-          selectedCharacterCards.length > 3 ? '...' : ''
-        }`;
+        const defaultName = formatGroupName({
+          scenarioName: '',
+          memberNames: selectedCharacterCards.map((c) => c.name),
+        });
         setCreateGroupDialog({
           name: defaultName,
           initialName: defaultName,
+          scenarioCard: null,
+          lorebook: '',
           members: selectedCharacterCards,
           query: '',
         });
@@ -282,6 +282,8 @@ export function useCharacterBulkActions({ sessionState, libraryView, library, li
       setCreateGroupDialog({
         name: '',
         initialName: '',
+        scenarioCard: null,
+        lorebook: '',
         members: [],
         query: '',
       });
@@ -290,18 +292,25 @@ export function useCharacterBulkActions({ sessionState, libraryView, library, li
   const handleConfirmCreateGroup = useCallback(async () => {
       if (!createGroupDialog) return;
       const trimmedName = String(createGroupDialog.name || '').trim();
-      const memberIds = (createGroupDialog.members || []).map((m) => m.id);
+      const scenarioId = createGroupDialog.scenarioCard?.id || '';
+      const lorebookName = String(createGroupDialog.lorebook || '').trim();
+      const memberIds = (createGroupDialog.members || [])
+        .map((m) => m.id)
+        .filter((id) => id !== scenarioId);
       if (!trimmedName || memberIds.length === 0) return;
 
       setCreateGroupUnsavedOpen(false);
       setCreateGroupDialog(null);
       const serverMembers = memberIds.filter((id) => !isDemoCardId(id));
+      const serverScenario = scenarioId && !isDemoCardId(scenarioId) ? scenarioId : '';
 
       if (serverMembers.length > 0) {
         try {
           const res = await createGroupChat({
             name: trimmedName,
             members: serverMembers,
+            scenarioCard: serverScenario,
+            lorebook: lorebookName,
             fav: false,
           });
           if (Array.isArray(res?.groups)) {
@@ -313,18 +322,20 @@ export function useCharacterBulkActions({ sessionState, libraryView, library, li
         }
       } else {
         const localGroupId = `group_${Date.now()}`;
-        const firstMember = createGroupDialog.members[0];
+        const leadCard = createGroupDialog.scenarioCard || createGroupDialog.members[0];
         setGroups((prev) => [
           ...prev,
           {
             id: localGroupId,
             name: trimmedName,
+            scenarioCard: scenarioId,
+            lorebook: lorebookName,
             members: memberIds,
             memberCount: memberIds.length,
             pinned: false,
             fav: false,
             isGroup: true,
-            avatarUrl: firstMember?.thumbnailUrl || firstMember?.avatarUrl || null,
+            avatarUrl: leadCard?.thumbnailUrl || leadCard?.avatarUrl || null,
           },
         ]);
       }

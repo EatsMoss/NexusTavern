@@ -13,6 +13,7 @@ import { PanelScreenHeader } from '../../molecules/PanelScreenHeader/PanelScreen
 import { SettingsGroup, SettingsCard } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import { createPortal } from 'react-dom';
 import { useSortableTreeDrag } from '../../molecules/SortableTree/useSortableTreeDrag.js';
+import { VirtualTree } from '../../molecules/VirtualTree/VirtualTree.jsx';
 import { computeVerticalSlotDisplacement, computeDropIndicatorBox } from '../../molecules/SortableTree/sortableTreeMath.js';
 import '../../molecules/SortableTree/SortableTree.css';
 import { MultiSelectBar } from '../MultiSelectBar/MultiSelectBar.jsx';
@@ -27,7 +28,6 @@ import { downloadJsonFile, sanitizeDownloadFilename } from '@core/utils/download
 import { RegexEditorModal } from './RegexEditorModal.jsx';
 import { RuleBindingIndicators } from '../../molecules/RuleBindingIndicators/RuleBindingIndicators.jsx';
 import { normalizeRegexBinding } from '@core/regex/regexBindings.js';
-import { useViewport } from '@core/hooks/useViewport.js';
 import { reorderRegexFolders, moveRegexRule } from '@core/regex/regexOrganization.js';
 import { UnsavedChangesModal } from '../UnsavedChangesModal/UnsavedChangesModal.jsx';
 import './RegexManager.css';
@@ -39,6 +39,7 @@ const PLACEMENT_SHORT_LABELS = {
   [REGEX_PLACEMENT.WORLD_INFO]: 'Lore',
   [REGEX_PLACEMENT.SLASH_COMMAND]: 'Slash',
 };
+const REGEX_TREE_LAYOUT = { gap: 6, groupGap: 6, itemHeight: 44, headerHeight: 38 };
 
 function formatRuleSummary(script) {
   const mode =
@@ -53,7 +54,10 @@ function formatRuleSummary(script) {
     .map((pl) => PLACEMENT_SHORT_LABELS[pl])
     .filter(Boolean)
     .join('+');
-  return targets ? `${mode} · ${targets}` : mode;
+  const parts = [mode];
+  if (targets) parts.push(targets);
+  if (script.runOnBackend) parts.push('Backend');
+  return parts.join(' · ');
 }
 
 /**
@@ -84,10 +88,9 @@ export function RegexManager({
   hideBackButton = false,
   backLabel = 'Back to Plugins',
 }) {
-  const { isMobile } = useViewport();
-  const actionSize = isMobile ? 'md' : 'sm';
   const fileInputRef = useRef(null);
   const rootListRef = useRef(null);
+  const virtualMetricsRef = useRef(null);
   const groupBodyRefs = useRef(new Map());
   const suppressNextClickRef = useRef(false);
   const [dragState, setDragState] = useState(null);
@@ -163,6 +166,18 @@ export function RegexManager({
     };
   }, [filteredScripts, scopeFolders, scopeAssignments, isFiltered]);
 
+  const virtualNodes = useMemo(() => [
+    ...groupedStructure.folders.map((folder, index) => ({
+      key: folder.id, folder, index, open: isFiltered || !collapsedFolders.has(folder.id), emptyBodyHeight: 52,
+      children: folder.items.map((script, ruleIndex) => ({ key: `rule:${script.id}`, script, scopeId: folder.id, index: ruleIndex })),
+    })),
+    ...groupedStructure.rootItems.map((script, index) => ({
+      key: `rule:${script.id}`, script, scopeId: 'root', index: groupedStructure.folders.length + index,
+    })),
+  ], [groupedStructure, collapsedFolders, isFiltered]);
+  const pinnedRuleKeys = useMemo(() => new Set(dragState?.node
+    ? [dragState.node.type === 'group' ? dragState.node.groupId : `rule:${dragState.node.script.id}`] : []), [dragState?.node]);
+
   const handleToggleCollapseFolder = (folderId) => {
     setCollapsedFolders((prev) => {
       const next = new Set(prev);
@@ -174,6 +189,7 @@ export function RegexManager({
 
   const handleStartPointerDrag = useSortableTreeDrag({
     rootListRef, groupBodyRefs, suppressNextClickRef, setDragState,
+    measureSlots: () => virtualMetricsRef.current?.() || new Map(),
     disabled: isFiltered || multiSelect,
     ignoreSelector: '[data-rx-nodrag], button, input, label',
     canDrop: (node, scopeId) => node.type !== 'group' || scopeId === 'root',
@@ -512,12 +528,15 @@ export function RegexManager({
             })}
             presets={binding.presets}
           />
-          <Switch
-            bare
-            checked={!script.disabled}
-            onChange={(val) => handleToggleSingleScript(script.id, val)}
-          />
           <KebabMenu items={kebabItems} size="sm" title="Rule actions" />
+          <span className="bb-rx-switch-cell">
+            <Switch
+              bare
+              size="sm"
+              checked={!script.disabled}
+              onChange={(val) => handleToggleSingleScript(script.id, val)}
+            />
+          </span>
         </div>
       </div>
     );
@@ -620,9 +639,24 @@ export function RegexManager({
               onChange={(val) => onToggleMaster?.(val)}
               title={masterEnabled ? 'Regex enabled' : 'Regex paused'}
             />
-            <IconToggleButton variant="ghost" size="sm" icon="fileExport"
-              active={false} label="Export all" tooltip="Export all rules (.json)"
-              onToggle={() => downloadJsonFile('nexustavern_regex.json', currentScripts)} />
+            <KebabMenu
+              size="sm"
+              title="Regex actions"
+              items={[
+                {
+                  id: 'import',
+                  label: 'Import rules (.json)',
+                  icon: 'fileImport',
+                  onClick: () => fileInputRef.current?.click(),
+                },
+                {
+                  id: 'export',
+                  label: 'Export all rules (.json)',
+                  icon: 'fileExport',
+                  onClick: () => downloadJsonFile('nexustavern_regex.json', currentScripts),
+                },
+              ]}
+            />
           </>
         }
       />
@@ -630,14 +664,6 @@ export function RegexManager({
       <div className="bb-rx-search-row">
         <SearchInput size="sm" className="bb-rx-search-field"
           value={searchQuery} onChange={setSearchQuery} placeholder="Search rules or patterns..." />
-        <IconToggleButton variant="tonal" size={actionSize} icon="fileImport" active={false}
-          label="Import rules" tooltip="Import rules (.json)"
-          onToggle={() => fileInputRef.current?.click()} />
-        <Button variant="b1" emphasis="filled" size={actionSize} icon="plus"
-          className="bb-rx-primary-cta" title="Create a new rule"
-          onClick={() => setEditorTarget({ script: createDefaultRegexScript(), isNew: true })}>
-          New
-        </Button>
       </div>
 
       <input
@@ -653,20 +679,20 @@ export function RegexManager({
       />
 
       <SettingsGroup title="Regex Rules" icon="regex" surface="plain" className="bb-rx-rules"
-        actions={<>
-          <IconToggleButton variant="ghost" size="sm" icon="folderPlus" active={false}
-            label="New folder" tooltip="New folder"
-            onToggle={() => setFolderModal({ mode: 'create', name: '', initialName: '' })} />
+        actions={
           <IconToggleButton variant="ghost" size="sm" icon="selectAll" active={multiSelect}
             label={multiSelect ? 'Exit multi-select' : 'Select multiple'}
             tooltip={multiSelect ? 'Exit multi-select mode' : 'Select multiple rules'}
             onToggle={handleToggleMultiSelectMode} />
-        </>}>
-        <div className="bb-rx-sheet__body bb-sortable-tree-list" ref={rootListRef}>
-          {renderDropIndicator('root')}
-
-          {groupedStructure.folders.map((folder, index) => {
-            const isCollapsed = collapsedFolders.has(folder.id);
+        }>
+        <div className="bb-rx-sheet__body bb-sortable-tree-list">
+          <VirtualTree nodes={virtualNodes} listRef={rootListRef} metricsRef={virtualMetricsRef}
+            layoutOptions={REGEX_TREE_LAYOUT} resetKey={searchQuery} resetScroll={false} pinnedKeys={pinnedRuleKeys}
+            slotProps={(node) => ({ 'data-sortable-tree-slot': node.index })}
+            renderItem={(node) => renderRuleSlot(node.script, node.scopeId, node.index)}
+            renderGroup={(node, virtualChildren, headerRef) => {
+            const { folder, index } = node;
+            const isCollapsed = !node.open;
             const allEnabledInFolder =
               folder.items.length > 0 && folder.items.every((s) => !s.disabled);
             return (
@@ -676,6 +702,7 @@ export function RegexManager({
                   dragState?.metricsMap?.get('root'), dragState?.ghost?.height) : undefined}>
               <div className={`bb-rx-folder ${isCollapsed ? 'is-collapsed' : ''} ${dragState?.hover?.scopeId === folder.id ? 'is-drop-target' : ''}`}>
                 <div
+                  ref={headerRef}
                   className="bb-rx-folder__header"
                   onPointerDown={(event) => handleStartPointerDrag(event, {
                     scopeId: 'root', index, node: { type: 'group', groupId: folder.id },
@@ -688,11 +715,24 @@ export function RegexManager({
                         <Icon name="gripVertical" size={14} />
                       </span>
                     </Tooltip>
-                    <Icon
-                      name={isCollapsed ? 'chevronRight' : 'chevronDown'}
-                      size={15}
-                    />
-                    <Icon name="folder" size={15} />
+                    <button
+                      type="button"
+                      className="bb-rx-folder__collapse-btn"
+                      data-rx-nodrag="true"
+                      aria-expanded={!isCollapsed}
+                      aria-label={isCollapsed ? `Expand ${folder.name}` : `Collapse ${folder.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleCollapseFolder(folder.id);
+                      }}
+                    >
+                      <Icon
+                        name="chevronDown"
+                        size={14}
+                        className={`bb-rx-folder__chevron ${isCollapsed ? 'is-collapsed' : ''}`.trim()}
+                      />
+                    </button>
+                    <Icon name="folder" size={14} />
                     <span>{folder.name}</span>
                     <Badge counter variant="neutral" size="xs" mono>
                       {folder.items.length}
@@ -702,20 +742,6 @@ export function RegexManager({
                     className="bb-rx-folder__right" data-rx-nodrag="true"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    {folder.items.length > 0 && (
-                      <Switch
-                        bare
-                        checked={allEnabledInFolder}
-                        onChange={(val) => {
-                          const fIds = new Set(folder.items.map((x) => x.id));
-                          onSaveScripts?.(
-                            currentScripts.map((s) =>
-                              fIds.has(s.id) ? { ...s, disabled: !val } : s,
-                            ),
-                          );
-                        }}
-                      />
-                    )}
                     <KebabMenu
                       size="sm"
                       items={[
@@ -738,6 +764,23 @@ export function RegexManager({
                         },
                       ]}
                     />
+                    {folder.items.length > 0 && (
+                      <span className="bb-rx-switch-cell">
+                        <Switch
+                          bare
+                          size="sm"
+                          checked={allEnabledInFolder}
+                          onChange={(val) => {
+                            const fIds = new Set(folder.items.map((x) => x.id));
+                            onSaveScripts?.(
+                              currentScripts.map((s) =>
+                                fIds.has(s.id) ? { ...s, disabled: !val } : s,
+                              ),
+                            );
+                          }}
+                        />
+                      </span>
+                    )}
                   </div>
                 </div>
                 {!isCollapsed && (
@@ -749,16 +792,15 @@ export function RegexManager({
                     {renderDropIndicator(folder.id)}
                     {folder.items.length === 0 ? (
                       <div className="bb-rx-folder__empty">Empty folder — drag rules here</div>
-                    ) : folder.items.map((script, ruleIndex) => renderRuleSlot(script, folder.id, ruleIndex))}
+                    ) : virtualChildren}
                   </div>
                 )}
               </div>
               </div>
             );
-          })}
-
-          {groupedStructure.rootItems.map((script, index) =>
-            renderRuleSlot(script, 'root', scopeFolders.length + index))}
+          }}>
+            {renderDropIndicator('root')}
+          </VirtualTree>
           {groupedStructure.folders.length === 0 && groupedStructure.rootItems.length === 0 && (
             <EmptyState compact icon={isFiltered ? 'search' : 'regex'}
               title={isFiltered ? 'No rules match your search' : `No regex rules in ${scopeLabel} yet`} />
@@ -785,6 +827,30 @@ export function RegexManager({
         </div>
       </SettingsGroup>
 
+      {!multiSelect && (
+        <div className="bb-rx-footer">
+          <Button
+            variant="b1"
+            size="md"
+            icon="folderPlus"
+            title="Create a new regex folder"
+            aria-label="Create folder"
+            className="bb-rx-footer-btn"
+            onClick={() => setFolderModal({ mode: 'create', name: '', initialName: '' })}
+          />
+          <Button
+            variant="b1"
+            emphasis="filled"
+            size="md"
+            icon="plusSquare"
+            title="Create a new regex rule"
+            aria-label="Create a new rule"
+            className="bb-rx-footer-btn bb-rx-footer-btn--accent-circle"
+            onClick={() => setEditorTarget({ script: createDefaultRegexScript(), isNew: true })}
+          />
+        </div>
+      )}
+
       {dragState?.ghost && typeof document !== 'undefined' && createPortal(
         <div className="bb-sortable-tree-drag-ghost" style={{
           left: `${Math.round(dragState.ghost.x)}px`, top: `${Math.round(dragState.ghost.y)}px`,
@@ -796,8 +862,7 @@ export function RegexManager({
               <div className="bb-rx-folder__header">
                 <div className="bb-rx-folder__left">
                   <span className="bb-rx-item__grip"><Icon name="gripVertical" size={14} /></span>
-                  <Icon name="chevronRight" size={15} />
-                  <Icon name="folder" size={15} />
+                  <Icon name="folder" size={14} />
                   <span>{scopeFolders.find((folder) => folder.id === dragState.node.groupId)?.name}</span>
                 </div>
               </div>
@@ -875,7 +940,7 @@ export function RegexManager({
         </SettingsGroup>
         {scopeFolders.length === 0 && (
           <div className="bb-rx-hint bb-rx-hint--centered">
-            No folders created yet. Use the New folder button above the rule list.
+            No folders created yet. Use the New folder button below the rule list.
           </div>
         )}
       </Modal>

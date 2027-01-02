@@ -431,6 +431,7 @@
   --bb-search-padding-start: 36px;
   --bb-search-padding-end: 34px;
   --bb-list-row-height: 42px;
+  --bb-list-row-compact-height: var(--bb-search-height, 38px);
   --bb-list-row-2line-height: 56px;
 
   /* Unified Plugin & Manager List Surface Tokens (Lighter Container + Darker Item Cards) */
@@ -542,6 +543,7 @@
     --bb-control-height-lg: 44px;
     --bb-search-height: 44px;
     --bb-list-row-height: 48px;
+    --bb-list-row-compact-height: var(--bb-search-height, 44px);
     --bb-list-row-2line-height: 62px;
     --bb-chat-column-gutter: 8px;
     --bb-msg-portrait-dim-brightness: 0.78;

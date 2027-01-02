@@ -118,7 +118,6 @@ function ToolBtn({ tip, isMobile, children, ...btnProps }) {
 
 export function MarkdownEditor(props) {
   const [expanded, setExpanded] = useState(false);
-  const [liveMode, setLiveMode] = useState(props.defaultLiveMd ?? true);
   const retained = useEditorModalPresence(expanded);
   const close = useCallback(() => setExpanded(false), []);
 
@@ -126,10 +125,8 @@ export function MarkdownEditor(props) {
     <>
       <MarkdownEditorField
         {...props}
-        defaultLiveMd={liveMode}
         expandedHidden={Boolean(retained)}
         onExpand={() => setExpanded(true)}
-        onLiveModeChange={setLiveMode}
       />
       {retained && (
         <EditorModal open={expanded} title="Edit Text" icon="edit" showHeader onClose={close} widthStorageKey="markdown-field">
@@ -139,8 +136,6 @@ export function MarkdownEditor(props) {
                 {...props}
                 className=""
                 fillHeight
-                defaultLiveMd={liveMode}
-                onLiveModeChange={setLiveMode}
                 onExpand={close}
                 expanded
               />
@@ -160,19 +155,16 @@ function MarkdownEditorField({
   onChange,
   onKeyDown,
   placeholder = 'Write character description, first message, or prompt...',
-  defaultLiveMd = true,
   fillHeight = false,
   autoFocusEnd = false,
   macroAutocomplete = true,
   className = '',
   onExpand,
-  onLiveModeChange,
   expanded = false,
   expandedHidden = false,
 }) {
   const { isMobile } = useViewport();
-  const liveMd = defaultLiveMd;
-  const setLiveMd = (update) => onLiveModeChange?.(typeof update === 'function' ? update(liveMd) : update);
+  const liveMd = true;
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [headingOpen, setHeadingOpen] = useState(false);
   const [headingCoords, setHeadingCoords] = useState({ top: 0, left: 0, ready: false });
@@ -873,26 +865,6 @@ function MarkdownEditorField({
             >
               <Icon name={expanded ? 'close' : 'expand'} size={15} />
             </ToolBtn>
-            <Tooltip
-              content={
-                liveMd
-                  ? 'LiveMD is ON (live syntax highlighting while typing) — click for plain textarea'
-                  : 'LiveMD is OFF (plain textarea) — click to enable live Markdown highlighting'
-              }
-            >
-              <button
-                type="button"
-                className={`bb-md-livemd-toggle ${liveMd ? 'is-active' : ''}`}
-                onClick={() => {
-                  lastRenderedValueRef.current = null;
-                  macros.deactivate();
-                  setLiveMd((v) => !v);
-                }}
-              >
-                <span className="bb-md-livemd-dot" aria-hidden="true" />
-                <span>LiveMD</span>
-              </button>
-            </Tooltip>
           </div>
         </div>
 

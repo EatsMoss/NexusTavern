@@ -39,6 +39,7 @@ import {
   updateGroup,
   deleteGroups,
 } from '../services/groupStore.js';
+import { createNewGroupChat } from '../services/chatStore.js';
 import {
   listAvailableWorlds,
   updateCharacterAuxWorlds,
@@ -239,7 +240,15 @@ charactersRouter.get('/groups', (_req, res) => {
  */
 charactersRouter.post('/groups', async (req, res) => {
   try {
-    const group = await createGroup(req.body || {});
+    let group = await createGroup(req.body || {});
+    if (group?.id && group.scenarioCard) {
+      try {
+        await createNewGroupChat(group.id);
+        group = getGroupById(group.id) || group;
+      } catch {
+        // Non-fatal: group is created and initial chat can still be created on first send.
+      }
+    }
     const groups = listGroups();
     res.json({ ok: true, group, groups });
   } catch (err) {

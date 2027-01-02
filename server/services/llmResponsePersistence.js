@@ -25,11 +25,14 @@ import { resolveChatFilePath, readParsedJsonlChat } from './chatStore.js';
 import { applyAutoTitleToBranchOrCheckpoint } from './chatMessageTimeline.js';
 import { buildMacroHistory } from '../../src/core/macros/macroHistory.js';
 import { resolveComfyReplyOutcome } from '../../src/core/comfyui/chatMessages.js';
+import { extractGroupCharacterMentions } from '../../src/core/groups/groupReplyParser.js';
 
 export async function persistGeneratedOutput({
   persist,
   defer = false,
   characterAvatar,
+  isGroup = false,
+  groupMembers = [],
   chatFileName,
   normalizedMode,
   resolvedIdx,
@@ -87,19 +90,33 @@ export async function persistGeneratedOutput({
   const index = imageIndex ?? (isPatchMode ? resolvedIdx : null);
   const field = imageIndex != null ? 'mes'
     : normalizedMode === 'swipe' ? 'addSwipeText' : 'appendToActiveSwipe';
+
+  const speaker = isGroup && index == null
+    ? extractGroupCharacterMentions(finalCleanText, groupMembers).firstMention
+    : null;
   const payload = index == null
-    ? { name: charName, is_user: false, mes: finalCleanText, ...metaFields }
+    ? {
+        name: speaker?.name || charName,
+        is_user: false,
+        mes: finalCleanText,
+        ...(speaker?.avatar ? { force_avatar: speaker.avatar } : {}),
+        ...metaFields,
+      }
     : { [field]: finalCleanText, ...metaFields };
 
-  if (!persist) return { pending: { index, payload } };
+  if (!persist) {
+    const body = isGroup ? { ...payload, isGroup: true } : payload;
+    return { pending: { index, payload: body } };
+  }
   return index == null
-    ? appendChatMessage(characterAvatar, chatFileName, payload)
-    : patchChatMessage(characterAvatar, chatFileName, index, payload);
+    ? appendChatMessage(characterAvatar, chatFileName, payload, isGroup)
+    : patchChatMessage(characterAvatar, chatFileName, index, payload, isGroup);
 }
 
 export async function finalizeAndPersistStreamResponse({
   attemptResult,
   characterAvatar,
+  isGroup = false,
   cardOverride,
   chatFileName,
   compiled,
@@ -213,6 +230,8 @@ export async function finalizeAndPersistStreamResponse({
   const result = await persistGeneratedOutput({
     persist, defer: !persist,
     characterAvatar,
+    isGroup: Boolean(isGroup || compiled?.isGroup),
+    groupMembers: compiled?.groupMembers || [],
     chatFileName,
     normalizedMode,
     resolvedIdx,
@@ -259,7 +278,7 @@ export async function finalizeAndPersistStreamResponse({
             auto_title_generated: true,
             chat_title_source: 'auto',
             auto_title_last_ai_count: autoTitlePlan?.nextAiReplyCount || 1,
-          });
+          }, Boolean(isGroup || compiled?.isGroup));
           persistedAutoChatTitle = extractedAutoChatTitle;
         }
       } catch {
@@ -280,13 +299,13 @@ export async function finalizeAndPersistStreamResponse({
       await patchChatMetadata(characterAvatar, chatFileName, {
         start_summary: extractedStartSummary,
         start_summary_generated: true,
-      });
+      }, Boolean(isGroup || compiled?.isGroup));
       persistedAutoStartSummary = extractedStartSummary;
     } catch {
       // Non-fatal: message is already persisted.
     }
   }
-  const savedChat = savedResult ? readParsedJsonlChat(resolveChatFilePath(characterAvatar, chatFileName).filePath) : null;
+  const savedChat = savedResult ? readParsedJsonlChat(resolveChatFilePath(characterAvatar, chatFileName, Boolean(isGroup || compiled?.isGroup)).filePath) : null;
   const savedMacroState = savedChat ? {
     chatMetadata: savedChat.header?.chat_metadata || {},
     macroHistory: buildMacroHistory(savedChat.messages),
@@ -432,6 +451,9 @@ export async function finalizeAndPersistStreamResponse({
     ...(agentActivity ? { agentActivity } : {}),
     totalMessages: savedResult?.totalMessages ?? imageMessages.at(-1)?.totalMessages ?? null,
     message: savedResult?.message ?? null,
+    ...(Array.isArray(savedResult?.messages) && savedResult.messages.length > 0
+      ? { messages: savedResult.messages }
+      : {}),
     ...(persistedAutoChatTitle ? { autoChatTitle: persistedAutoChatTitle } : {}),
     ...(persistedAutoStartSummary ? { autoStartSummary: persistedAutoStartSummary } : {}),
     hub: getApiHubState(),

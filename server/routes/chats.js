@@ -4,6 +4,7 @@ import { Router } from 'express';
 import {
   listCharacterChats,
   listGroupChats,
+  listGroupChatsById,
   listChatBackups,
   getChatWindow,
   getChatMessageTimeline,
@@ -22,6 +23,7 @@ import {
   deleteChatMessage,
   deleteChatMessagesBatch,
   createNewCharacterChat,
+  createNewGroupChat,
   branchCharacterChat,
   deleteCharacterChatFiles,
   deleteAllCharacterChats,
@@ -63,11 +65,10 @@ chatsRouter.get('/backups/list', (_req, res) => {
 chatsRouter.get('/:avatar', (req, res) => {
   try {
     const startMs = performance.now();
-    const { offset, limit } = req.query;
-    const result = listCharacterChats(req.params.avatar, {
-      offset: offset !== undefined ? Number(offset) : 0,
-      limit: limit !== undefined ? Number(limit) : null,
-    });
+    const { offset, limit, group } = req.query;
+    const result = group === 'true'
+      ? listGroupChatsById(req.params.avatar, { offset: offset !== undefined ? Number(offset) : 0, limit: limit !== undefined ? Number(limit) : null })
+      : listCharacterChats(req.params.avatar, { offset: offset !== undefined ? Number(offset) : 0, limit: limit !== undefined ? Number(limit) : null });
     const elapsedMs = Number((performance.now() - startMs).toFixed(2));
     res.json({ ok: true, elapsedMs, ...result });
   } catch (err) {
@@ -225,13 +226,10 @@ chatsRouter.get('/:avatar/token-summary', (req, res) => {
 chatsRouter.post('/:avatar/new', async (req, res) => {
   try {
     const startMs = performance.now();
-    const { greetingIndex = 0, greetingText = null, introPortraitUrl = null, introTitle = null } = req.body || {};
-    const windowData = await createNewCharacterChat(req.params.avatar, {
-      greetingIndex,
-      greetingText,
-      introPortraitUrl,
-      introTitle,
-    });
+    const { greetingIndex = 0, greetingText = null, introPortraitUrl = null, introTitle = null, isGroup = false } = req.body || {};
+    const windowData = isGroup
+      ? await createNewGroupChat(req.params.avatar, { greetingText, introTitle })
+      : await createNewCharacterChat(req.params.avatar, { greetingIndex, greetingText, introPortraitUrl, introTitle });
     const elapsedMs = Number((performance.now() - startMs).toFixed(2));
     recordConsoleLog({
       category: 'change',
@@ -251,13 +249,11 @@ chatsRouter.post('/:avatar/new', async (req, res) => {
 chatsRouter.post('/:avatar/branch', async (req, res) => {
   try {
     const startMs = performance.now();
-    const { file, upToMessageIndex = null } = req.body || {};
+    const { file, upToMessageIndex = null, isGroup = false } = req.body || {};
     if (!file) {
       return res.status(400).json({ ok: false, error: 'Source chat file is required' });
     }
-    const windowData = await branchCharacterChat(req.params.avatar, file, {
-      upToMessageIndex,
-    });
+    const windowData = await branchCharacterChat(req.params.avatar, file, { upToMessageIndex, isGroup: Boolean(isGroup) });
     const elapsedMs = Number((performance.now() - startMs).toFixed(2));
     recordConsoleLog({
       category: 'change',
@@ -464,7 +460,7 @@ chatsRouter.delete('/:avatar/all', async (req, res) => {
 
 chatsRouter.post('/:avatar/export-zip', (req, res) => {
   try {
-    const zip = exportCharacterChatsZip(req.params.avatar);
+    const isGroup = Boolean(req.body?.isGroup || req.query?.group === 'true'); const zip = exportCharacterChatsZip(req.params.avatar, { isGroup });
     if (zip.count === 0) {
       return res.status(404).json({ ok: false, error: 'No chat files found to export' });
     }
@@ -484,8 +480,8 @@ chatsRouter.post('/:avatar/import', async (req, res) => {
   try {
     const startMs = performance.now();
     const items = Array.isArray(req.body?.items) ? req.body.items : [];
-    const result = await importCharacterChats(req.params.avatar, items);
-    const listed = listCharacterChats(req.params.avatar, { offset: 0, limit: null });
+    const isGroup = Boolean(req.body?.isGroup || req.query?.group === 'true'); const result = await importCharacterChats(req.params.avatar, items, { isGroup });
+    const listed = isGroup ? listGroupChatsById(req.params.avatar, { offset: 0, limit: null }) : listCharacterChats(req.params.avatar, { offset: 0, limit: null });
     const elapsedMs = Number((performance.now() - startMs).toFixed(2));
     res.json({
       ok: true,
@@ -512,7 +508,7 @@ chatsRouter.delete('/:avatar', async (req, res) => {
     if (filesList.length === 0) {
       return res.status(400).json({ ok: false, error: 'At least one chat file is required' });
     }
-    const result = await deleteCharacterChatFiles(req.params.avatar, filesList);
+    const result = await deleteCharacterChatFiles(req.params.avatar, filesList, { isGroup: Boolean(req.body?.isGroup || req.query?.group === 'true') });
     const elapsedMs = Number((performance.now() - startMs).toFixed(2));
     recordConsoleLog({
       category: 'change',
@@ -547,11 +543,11 @@ chatsRouter.post('/:avatar/attachments', async (req, res) => {
 chatsRouter.post('/:avatar/messages', async (req, res) => {
   try {
     const startMs = performance.now();
-    const { file, ...messagePayload } = req.body || {};
+    const { file, isGroup = false, ...messagePayload } = req.body || {};
     if (!file) {
       return res.status(400).json({ ok: false, error: 'Target chat file is required' });
     }
-    const result = await appendChatMessage(req.params.avatar, file, messagePayload);
+    const result = await appendChatMessage(req.params.avatar, file, messagePayload, Boolean(isGroup));
     const elapsedMs = Number((performance.now() - startMs).toFixed(2));
     recordConsoleLog({
       category: 'change',
@@ -570,17 +566,11 @@ chatsRouter.post('/:avatar/messages', async (req, res) => {
 chatsRouter.post('/:avatar/messages/:index/swipe', async (req, res) => {
   try {
     const startMs = performance.now();
-    const { file, swipeId, persist = true, limit = 20 } = req.body || {};
+    const { file, swipeId, persist = true, limit = 20, isGroup = false } = req.body || {};
     if (!file) {
       return res.status(400).json({ ok: false, error: 'Target chat file is required' });
     }
-    const result = await getOrSelectMessageSwipe(
-      req.params.avatar,
-      file,
-      Number(req.params.index),
-      Number(swipeId),
-      { persistSelection: Boolean(persist), limit },
-    );
+    const result = await getOrSelectMessageSwipe(req.params.avatar, file, Number(req.params.index), Number(swipeId), { persistSelection: Boolean(persist), limit, isGroup: Boolean(isGroup) });
     const elapsedMs = Number((performance.now() - startMs).toFixed(2));
     res.json({ ok: true, elapsedMs, ...result });
   } catch (err) {
@@ -592,16 +582,11 @@ chatsRouter.post('/:avatar/messages/:index/swipe', async (req, res) => {
 chatsRouter.patch('/:avatar/messages/:index', async (req, res) => {
   try {
     const startMs = performance.now();
-    const { file, ...patch } = req.body || {};
+    const { file, isGroup = false, ...patch } = req.body || {};
     if (!file) {
       return res.status(400).json({ ok: false, error: 'Target chat file is required' });
     }
-    const result = await patchChatMessage(
-      req.params.avatar,
-      file,
-      Number(req.params.index),
-      patch,
-    );
+    const result = await patchChatMessage(req.params.avatar, file, Number(req.params.index), patch, Boolean(isGroup));
     const elapsedMs = Number((performance.now() - startMs).toFixed(2));
     recordConsoleLog({
       category: 'change',
@@ -624,12 +609,8 @@ chatsRouter.delete('/:avatar/messages/:index/swipes/:swipeId', async (req, res) 
     if (!file) {
       return res.status(400).json({ ok: false, error: 'Target chat file is required' });
     }
-    const result = await deleteMessageSwipe(
-      req.params.avatar,
-      file,
-      Number(req.params.index),
-      Number(req.params.swipeId),
-    );
+    const isGroup = req.query.isGroup === 'true' || req.query.group === 'true' || Boolean(req.body?.isGroup);
+    const result = await deleteMessageSwipe(req.params.avatar, file, Number(req.params.index), Number(req.params.swipeId), isGroup);
     const elapsedMs = Number((performance.now() - startMs).toFixed(2));
     res.json({ ok: true, elapsedMs, ...result });
   } catch (err) {

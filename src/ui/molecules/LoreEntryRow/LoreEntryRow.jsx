@@ -296,16 +296,6 @@ export function LoreEntryRow({
               </Tooltip>
             )
           )}
-          {typeof onToggleEnabled === 'function' && (
-            <Switch
-              bare
-              size="sm"
-              checked={enabled}
-              disabled={disabled}
-              title={enabled ? 'Disable lore entry' : 'Enable lore entry'}
-              onChange={(val) => onToggleEnabled(val)}
-            />
-          )}
           {Array.isArray(kebabItems) && kebabItems.length > 0 && (
             <KebabMenu
               size="sm"
@@ -313,6 +303,18 @@ export function LoreEntryRow({
               items={kebabItems}
               disabled={disabled}
             />
+          )}
+          {typeof onToggleEnabled === 'function' && (
+            <span className="bb-lore-row__switch-cell">
+              <Switch
+                bare
+                size="sm"
+                checked={enabled}
+                disabled={disabled}
+                title={enabled ? 'Disable lore entry' : 'Enable lore entry'}
+                onChange={(val) => onToggleEnabled(val)}
+              />
+            </span>
           )}
         </div>
       )}

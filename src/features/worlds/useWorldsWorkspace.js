@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   fetchWorldsOverview,
   downloadAllWorldBooksZip,
@@ -15,6 +15,17 @@ import {
   updateWorldScanSettings,
   transferEntriesBetweenWorlds,
 } from '@core/worlds/worldsApi.js';
+import {
+  readCachedWorldDraft,
+  readCachedWorldDraftRecord,
+  writeCachedWorldDraft,
+} from '@core/session/sessionApi.js';
+import {
+  serializeWorldBookComparable,
+  buildCompactWorldDraft,
+  applyWorldDraftToDiskBook,
+  resolveAuthoritativeWorldDraft,
+} from '@core/worlds/worldDraftHelpers.js';
 import { DEFAULT_WORLD_SCAN_SETTINGS } from '@core/worlds/worldInfoModel.js';
 import { mergeLoreRetrievalSettings } from '@core/lore/retrievalSettings.js';
 import {
@@ -22,7 +33,11 @@ import {
   normalizeLoreEntry,
   serializeWorldBookDocument,
 } from '@core/worlds/worldInfoSerializer.js';
-import { buildLibraryLayoutUpdates } from '@core/worlds/worldBookOrganization.js';
+import {
+  buildLibraryLayoutUpdates,
+  extractWorldBookOrganization,
+  mergeWorldBookOrganizationIntoExtra,
+} from '@core/worlds/worldBookOrganization.js';
 import { moveWorldTreeNode } from '@core/worlds/worldEntryTree.js';
 import { downloadJsonFile, sanitizeDownloadFilename } from '@core/utils/downloadJson.js';
 
@@ -78,6 +93,8 @@ function writeStoredDraftFolders(list) {
 
 export function useWorldsWorkspace({
   onSyncAvailableWorlds,
+  ensureSessionPromise,
+  queueSessionPatch,
   runWithWorkspaceUnsavedGuard,
   pushToast,
 } = {}) {
@@ -92,10 +109,20 @@ export function useWorldsWorkspace({
 
   const [selectedBookName, setSelectedBookName] = useState('');
   const [activeBookDoc, setActiveBookDoc] = useState(null);
+  const [cleanBookSnapshot, setCleanBookSnapshot] = useState('');
   const [loadingBook, setLoadingBook] = useState(false);
+  const [savingBook, setSavingBook] = useState(false);
 
   const [editingLoreTarget, setEditingLoreTarget] = useState(null);
   const loreEditorSheetRef = useRef(null);
+
+  const activeBookDocRef = useRef(null);
+  activeBookDocRef.current = activeBookDoc;
+  const cleanBookSnapshotRef = useRef('');
+  cleanBookSnapshotRef.current = cleanBookSnapshot;
+  const lastSavedWorldDraftSigRef = useRef(null);
+  const authoritativeDraftRef = useRef(null);
+  const worldDraftBootReadyRef = useRef(false);
 
   const [draftLibraryFolders, setDraftLibraryFolders] = useState(readStoredDraftFolders);
   const [libraryFolderOrders, setLibraryFolderOrders] = useState(readStoredFolderOrders);
@@ -159,38 +186,247 @@ export function useWorldsWorkspace({
     }
   }, [syncList]);
 
-  useEffect(() => {
-    refreshWorlds();
-  }, [refreshWorlds]);
+  const clearWorldDraftPersistence = useCallback(
+    ({ immediate = true } = {}) => {
+      const clearTs = Date.now();
+      lastSavedWorldDraftSigRef.current = null;
+      authoritativeDraftRef.current = null;
+      writeCachedWorldDraft(null, { updatedAtMs: clearTs });
+      queueSessionPatch?.({ worldDraft: null }, { immediate });
+    },
+    [queueSessionPatch],
+  );
+
+  const syncWorldDraftPersistence = useCallback(
+    (doc, cleanSnap, { immediate = false } = {}) => {
+      if (!doc?.name || !cleanSnap) return;
+      const currentSig = serializeWorldBookComparable(doc);
+      if (currentSig !== cleanSnap) {
+        if (!immediate && lastSavedWorldDraftSigRef.current === currentSig) return;
+        lastSavedWorldDraftSigRef.current = currentSig;
+        const compactDraft = buildCompactWorldDraft(doc, Date.now());
+        const storedDraft = writeCachedWorldDraft(compactDraft);
+        authoritativeDraftRef.current = storedDraft;
+        queueSessionPatch?.({ worldDraft: storedDraft }, { immediate });
+      } else if (
+        lastSavedWorldDraftSigRef.current !== null ||
+        readCachedWorldDraft()?.bookName === doc.name
+      ) {
+        clearWorldDraftPersistence({ immediate });
+      }
+    },
+    [queueSessionPatch, clearWorldDraftPersistence],
+  );
+
+  const isCurrentBookDirty = useMemo(() => {
+    if (!activeBookDoc || !cleanBookSnapshot) return false;
+    return serializeWorldBookComparable(activeBookDoc) !== cleanBookSnapshot;
+  }, [activeBookDoc, cleanBookSnapshot]);
+
+  const applyDraftBookDoc = useCallback(
+    (nextDoc, { immediate = true } = {}) => {
+      if (!nextDoc) return null;
+      activeBookDocRef.current = nextDoc;
+      setActiveBookDoc(nextDoc);
+      syncWorldDraftPersistence(nextDoc, cleanBookSnapshotRef.current, { immediate });
+      return nextDoc;
+    },
+    [syncWorldDraftPersistence],
+  );
 
   const openBook = useCallback(
-    async (bookName) => {
+    async (bookName, { discardDraft = false } = {}) => {
       const clean = String(bookName || '').trim();
+      if (discardDraft) {
+        clearWorldDraftPersistence({ immediate: true });
+      }
       if (!clean) {
         setSelectedBookName('');
+        activeBookDocRef.current = null;
         setActiveBookDoc(null);
+        cleanBookSnapshotRef.current = '';
+        setCleanBookSnapshot('');
         return;
       }
       setSelectedBookName(clean);
       setLoadingBook(true);
       try {
         const res = await fetchWorldBook(clean);
-        if (res?.book) setActiveBookDoc(res.book);
+        if (res?.book) {
+          const diskBook = res.book;
+          const diskSnap = serializeWorldBookComparable(diskBook);
+          cleanBookSnapshotRef.current = diskSnap;
+          setCleanBookSnapshot(diskSnap);
+
+          const pendingDraft = !discardDraft ? authoritativeDraftRef.current : null;
+          if (pendingDraft && pendingDraft.bookName === diskBook.name) {
+            const restored = applyWorldDraftToDiskBook(diskBook, pendingDraft);
+            lastSavedWorldDraftSigRef.current = serializeWorldBookComparable(restored);
+            activeBookDocRef.current = restored;
+            setActiveBookDoc(restored);
+          } else {
+            lastSavedWorldDraftSigRef.current = null;
+            activeBookDocRef.current = diskBook;
+            setActiveBookDoc(diskBook);
+          }
+        }
       } catch (err) {
         pushToast?.({ message: err?.message || 'Failed to open lorebook', tone: 'error' });
         setSelectedBookName('');
+        activeBookDocRef.current = null;
         setActiveBookDoc(null);
+        cleanBookSnapshotRef.current = '';
+        setCleanBookSnapshot('');
       } finally {
         setLoadingBook(false);
       }
     },
-    [pushToast],
+    [pushToast, clearWorldDraftPersistence],
   );
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [overviewRes, sessionRes] = await Promise.all([
+        refreshWorlds(),
+        ensureSessionPromise ? ensureSessionPromise().catch(() => null) : Promise.resolve(null),
+      ]);
+      if (cancelled) return;
+
+      const resolved = resolveAuthoritativeWorldDraft({
+        localRecord: readCachedWorldDraftRecord(),
+        serverDraft: sessionRes?.worldDraft || null,
+        serverDraftUpdatedAtMs: sessionRes?.worldDraftUpdatedAtMs || 0,
+      });
+      const savedDraft = resolved.draft;
+      authoritativeDraftRef.current = savedDraft;
+
+      if (resolved.needsLocalSync) {
+        writeCachedWorldDraft(savedDraft, {
+          updatedAtMs:
+            savedDraft?.updatedAtMs || sessionRes?.worldDraftUpdatedAtMs || Date.now(),
+        });
+      }
+      if (resolved.needsServerSync) {
+        queueSessionPatch?.({ worldDraft: savedDraft || null }, { immediate: true });
+      }
+      worldDraftBootReadyRef.current = true;
+
+      if (savedDraft?.bookName) {
+        const list = Array.isArray(overviewRes?.worlds) ? overviewRes.worlds : [];
+        const exists = list.some((w) => w.name === savedDraft.bookName);
+        if (exists) {
+          await openBook(savedDraft.bookName);
+        } else if (list.length > 0) {
+          clearWorldDraftPersistence({ immediate: true });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshWorlds, ensureSessionPromise, queueSessionPatch, openBook, clearWorldDraftPersistence]);
+
+  useEffect(() => {
+    if (!worldDraftBootReadyRef.current) return;
+    if (activeBookDoc?.name && cleanBookSnapshot) {
+      syncWorldDraftPersistence(activeBookDoc, cleanBookSnapshot, { immediate: false });
+    }
+  }, [activeBookDoc, cleanBookSnapshot, syncWorldDraftPersistence]);
+
+  const handleSaveActiveBook = useCallback(async () => {
+    if (savingBook) return null;
+    let effectiveDoc = activeBookDocRef.current;
+    if (!effectiveDoc?.name) return null;
+
+    if (loreEditorSheetRef.current?.isDirty) {
+      const applied = await loreEditorSheetRef.current.save?.();
+      if (applied === false) return null;
+      effectiveDoc = activeBookDocRef.current || effectiveDoc;
+    }
+
+    setSavingBook(true);
+    try {
+      const validUids = (effectiveDoc.entries || []).map((e) => e.uid);
+      const mergedExtra = mergeWorldBookOrganizationIntoExtra(
+        effectiveDoc.rawBookExtra || {},
+        effectiveDoc.organization || {},
+        validUids,
+      );
+      const res = await saveWorldBook(effectiveDoc.name, {
+        entries: effectiveDoc.entries,
+        rawBookExtra: mergedExtra,
+      });
+      if (res?.book) {
+        clearWorldDraftPersistence({ immediate: true });
+        const nextSnap = serializeWorldBookComparable(res.book);
+        cleanBookSnapshotRef.current = nextSnap;
+        setCleanBookSnapshot(nextSnap);
+        activeBookDocRef.current = res.book;
+        setActiveBookDoc(res.book);
+      }
+      if (res?.worlds) syncList(res.worlds);
+      pushToast?.({ message: `Saved lorebook "${effectiveDoc.name}"`, tone: 'success' });
+      return res?.book || null;
+    } catch (err) {
+      pushToast?.({ message: err?.message || 'Failed to save lorebook', tone: 'error' });
+      return null;
+    } finally {
+      setSavingBook(false);
+    }
+  }, [savingBook, clearWorldDraftPersistence, syncList, pushToast]);
+
+  const handleRevertActiveBook = useCallback(async () => {
+    const targetName = activeBookDocRef.current?.name || selectedBookName;
+    if (!targetName) return null;
+    setLoadingBook(true);
+    try {
+      const res = await fetchWorldBook(targetName);
+      if (!res?.book) return null;
+      const diskBook = res.book;
+      clearWorldDraftPersistence({ immediate: true });
+      const nextSnap = serializeWorldBookComparable(diskBook);
+      cleanBookSnapshotRef.current = nextSnap;
+      setCleanBookSnapshot(nextSnap);
+      activeBookDocRef.current = diskBook;
+      setActiveBookDoc(diskBook);
+
+      if (editingLoreTarget && editingLoreTarget.bookName === diskBook.name) {
+        const freshEntry = diskBook.entries.find(
+          (e) => Number(e.uid) === Number(editingLoreTarget.entry?.uid),
+        );
+        if (freshEntry) {
+          setEditingLoreTarget({
+            bookName: diskBook.name,
+            entry: normalizeLoreEntry(freshEntry, freshEntry.uid),
+            isNew: false,
+          });
+          loreEditorSheetRef.current?.discard?.();
+        } else {
+          setEditingLoreTarget(null);
+        }
+      }
+
+      pushToast?.({ message: `Reverted unsaved edits for "${diskBook.name}"`, tone: 'info' });
+      return diskBook;
+    } catch (err) {
+      pushToast?.({ message: err?.message || 'Failed to revert lorebook', tone: 'error' });
+      return null;
+    } finally {
+      setLoadingBook(false);
+    }
+  }, [selectedBookName, editingLoreTarget, clearWorldDraftPersistence, pushToast]);
 
   const persistBookEntries = useCallback(
     async (bookName, nextEntries, rawBookExtra) => {
       const res = await saveWorldBook(bookName, { entries: nextEntries, rawBookExtra });
-      if (res?.book && bookName === selectedBookName) setActiveBookDoc(res.book);
+      if (res?.book && bookName === selectedBookName) {
+        const nextSnap = serializeWorldBookComparable(res.book);
+        cleanBookSnapshotRef.current = nextSnap;
+        setCleanBookSnapshot(nextSnap);
+        activeBookDocRef.current = res.book;
+        setActiveBookDoc(res.book);
+      }
       if (res?.worlds) syncList(res.worlds);
       return res?.book || null;
     },
@@ -254,6 +490,11 @@ export function useWorldsWorkspace({
       });
       if (res?.worlds) syncList(res.worlds);
       if (res?.book) {
+        clearWorldDraftPersistence({ immediate: true });
+        const nextSnap = serializeWorldBookComparable(res.book);
+        cleanBookSnapshotRef.current = nextSnap;
+        setCleanBookSnapshot(nextSnap);
+        activeBookDocRef.current = res.book;
         setSelectedBookName(res.book.name);
         setActiveBookDoc(res.book);
         pushToast?.({ message: `Created lorebook "${res.book.name}"`, tone: 'success' });
@@ -264,14 +505,63 @@ export function useWorldsWorkspace({
   );
 
   const handlePatchBookOrganization = useCallback(
-    async (worldName, orgPatch = {}, { toastMessage = '' } = {}) => {
+    async (worldName, orgPatch = {}, { toastMessage = '', persistToDisk = false } = {}) => {
       const target = String(worldName || '').trim();
       if (!target) return null;
+
+      const isLibraryLevelPatch =
+        persistToDisk || 'coverImage' in orgPatch || 'libraryFolder' in orgPatch;
+
+      if (!isLibraryLevelPatch && target === selectedBookName && activeBookDocRef.current?.name === target) {
+        const baseDoc = activeBookDocRef.current;
+        const validUids = (baseDoc.entries || []).map((e) => e.uid);
+        const nextRawExtra = mergeWorldBookOrganizationIntoExtra(
+          baseDoc.rawBookExtra || {},
+          orgPatch,
+          validUids,
+        );
+        const nextOrg = extractWorldBookOrganization(nextRawExtra, validUids);
+        const nextDoc = {
+          ...baseDoc,
+          rawBookExtra: nextRawExtra,
+          organization: nextOrg,
+        };
+        applyDraftBookDoc(nextDoc, { immediate: true });
+        return nextDoc;
+      }
+
       try {
         const res = await patchWorldBookOrganization(target, orgPatch);
         if (res?.worlds) syncList(res.worlds);
         if (res?.book && target === selectedBookName) {
-          setActiveBookDoc(res.book);
+          const curDoc = activeBookDocRef.current;
+          if (curDoc && curDoc.name === target && serializeWorldBookComparable(curDoc) !== cleanBookSnapshotRef.current) {
+            const validUids = (curDoc.entries || []).map((e) => e.uid);
+            const mergedExtra = mergeWorldBookOrganizationIntoExtra(
+              res.book.rawBookExtra || {},
+              {
+                sections: curDoc.organization?.sections,
+                folders: curDoc.organization?.folders,
+                entryPlacement: curDoc.organization?.entryPlacement,
+                treeOrder: curDoc.organization?.treeOrder,
+              },
+              validUids,
+            );
+            const nextDoc = {
+              ...res.book,
+              entries: curDoc.entries,
+              rawBookExtra: mergedExtra,
+              organization: extractWorldBookOrganization(mergedExtra, validUids),
+            };
+            activeBookDocRef.current = nextDoc;
+            setActiveBookDoc(nextDoc);
+          } else {
+            const nextSnap = serializeWorldBookComparable(res.book);
+            cleanBookSnapshotRef.current = nextSnap;
+            setCleanBookSnapshot(nextSnap);
+            activeBookDocRef.current = res.book;
+            setActiveBookDoc(res.book);
+          }
         }
         if (toastMessage) {
           pushToast?.({ message: toastMessage, tone: 'success' });
@@ -285,7 +575,7 @@ export function useWorldsWorkspace({
         return null;
       }
     },
-    [selectedBookName, syncList, pushToast],
+    [selectedBookName, syncList, pushToast, applyDraftBookDoc],
   );
 
   const handleSetBookCoverImage = useCallback(
@@ -489,8 +779,18 @@ export function useWorldsWorkspace({
       if (res?.worlds) syncList(res.worlds);
       if (res?.book) {
         if (selectedBookName === oldName) {
+          const curDoc = activeBookDocRef.current;
+          const diskSnap = serializeWorldBookComparable(res.book);
+          cleanBookSnapshotRef.current = diskSnap;
+          setCleanBookSnapshot(diskSnap);
           setSelectedBookName(res.book.name);
-          setActiveBookDoc(res.book);
+          if (curDoc && curDoc.name === oldName && serializeWorldBookComparable(curDoc) !== diskSnap) {
+            const renamedDraft = { ...curDoc, name: res.book.name, fileName: res.book.fileName };
+            applyDraftBookDoc(renamedDraft, { immediate: true });
+          } else {
+            activeBookDocRef.current = res.book;
+            setActiveBookDoc(res.book);
+          }
         }
         setEditingLoreTarget((prev) =>
           prev && prev.bookName === oldName ? { ...prev, bookName: res.book.name } : prev,
@@ -517,8 +817,14 @@ export function useWorldsWorkspace({
       const res = await deleteWorldBook(name);
       if (res?.worlds) syncList(res.worlds);
       if (selectedBookName === name) {
+        clearWorldDraftPersistence({ immediate: true });
         setSelectedBookName('');
+        activeBookDocRef.current = null;
         setActiveBookDoc(null);
+        cleanBookSnapshotRef.current = '';
+        setCleanBookSnapshot('');
+      } else if (authoritativeDraftRef.current?.bookName === name) {
+        clearWorldDraftPersistence({ immediate: true });
       }
       setEditingLoreTarget((prev) => (prev?.bookName === name ? null : prev));
       pushToast?.({ message: `Deleted lorebook "${name}"`, tone: 'info' });
@@ -618,10 +924,11 @@ export function useWorldsWorkspace({
     async (savedEntry) => {
       if (!editingLoreTarget) return null;
       const targetBookName = editingLoreTarget.bookName;
-      const doc =
-        activeBookDoc && activeBookDoc.name === targetBookName
-          ? activeBookDoc
-          : (await fetchWorldBook(targetBookName))?.book;
+      const isEditingActiveBook =
+        activeBookDocRef.current && activeBookDocRef.current.name === targetBookName;
+      const doc = isEditingActiveBook
+        ? activeBookDocRef.current
+        : (await fetchWorldBook(targetBookName))?.book;
       if (!doc) return null;
 
       const norm = normalizeLoreEntry(savedEntry, savedEntry?.uid ?? 0);
@@ -630,6 +937,17 @@ export function useWorldsWorkspace({
         existsIdx >= 0
           ? doc.entries.map((e, i) => (i === existsIdx ? norm : e))
           : [norm, ...doc.entries];
+
+      if (isEditingActiveBook) {
+        const nextDoc = { ...doc, entries: nextEntries };
+        applyDraftBookDoc(nextDoc, { immediate: true });
+        setEditingLoreTarget({
+          bookName: targetBookName,
+          entry: norm,
+          isNew: false,
+        });
+        return norm;
+      }
 
       const updatedBook = await persistBookEntries(targetBookName, nextEntries, doc.rawBookExtra);
       const committed =
@@ -641,62 +959,67 @@ export function useWorldsWorkspace({
       });
       return committed;
     },
-    [editingLoreTarget, activeBookDoc, persistBookEntries],
+    [editingLoreTarget, applyDraftBookDoc, persistBookEntries],
   );
 
   const handleToggleEntryEnabled = useCallback(
     async (uid, enabled) => {
-      if (!activeBookDoc) return;
-      const nextEntries = activeBookDoc.entries.map((e) =>
+      const baseDoc = activeBookDocRef.current;
+      if (!baseDoc) return;
+      const nextEntries = baseDoc.entries.map((e) =>
         Number(e.uid) === Number(uid) ? { ...e, disable: !enabled } : e,
       );
-      setActiveBookDoc((prev) => (prev ? { ...prev, entries: nextEntries } : prev));
+      applyDraftBookDoc({ ...baseDoc, entries: nextEntries }, { immediate: true });
       setEditingLoreTarget((prev) =>
-        prev && prev.bookName === activeBookDoc.name && Number(prev.entry?.uid) === Number(uid)
+        prev && prev.bookName === baseDoc.name && Number(prev.entry?.uid) === Number(uid)
           ? { ...prev, entry: { ...prev.entry, disable: !enabled } }
           : prev,
       );
-      await persistBookEntries(activeBookDoc.name, nextEntries, activeBookDoc.rawBookExtra);
     },
-    [activeBookDoc, persistBookEntries],
+    [applyDraftBookDoc],
   );
 
   const handleUpdateEntryOrder = useCallback(
     async (uid, nextOrder) => {
-      if (!activeBookDoc) return;
+      const baseDoc = activeBookDocRef.current;
+      if (!baseDoc) return;
       const parsed = Math.trunc(Number(nextOrder));
       if (!Number.isFinite(parsed)) return;
-      const targetEntry = activeBookDoc.entries.find((e) => Number(e.uid) === Number(uid));
+      const targetEntry = baseDoc.entries.find((e) => Number(e.uid) === Number(uid));
       if (!targetEntry || Number(targetEntry.order) === parsed) return;
-      const nextEntries = activeBookDoc.entries.map((e) =>
+      const nextEntries = baseDoc.entries.map((e) =>
         Number(e.uid) === Number(uid) ? { ...e, order: parsed } : e,
       );
-      setActiveBookDoc((prev) => (prev ? { ...prev, entries: nextEntries } : prev));
+      applyDraftBookDoc({ ...baseDoc, entries: nextEntries }, { immediate: true });
       setEditingLoreTarget((prev) =>
-        prev && prev.bookName === activeBookDoc.name && Number(prev.entry?.uid) === Number(uid)
+        prev && prev.bookName === baseDoc.name && Number(prev.entry?.uid) === Number(uid)
           ? { ...prev, entry: { ...prev.entry, order: parsed } }
           : prev,
       );
-      await persistBookEntries(activeBookDoc.name, nextEntries, activeBookDoc.rawBookExtra);
     },
-    [activeBookDoc, persistBookEntries],
+    [applyDraftBookDoc],
   );
 
   const handleMoveTreeNode = useCallback(
     async (sourceScopeId, sourceIndex, targetScopeId, targetIndex) => {
-      if (!activeBookDoc || loadingBook) return;
-      const organization = moveWorldTreeNode(activeBookDoc.entries, activeBookDoc.organization,
+      const baseDoc = activeBookDocRef.current;
+      if (!baseDoc || loadingBook) return;
+      const organization = moveWorldTreeNode(baseDoc.entries, baseDoc.organization,
         sourceScopeId, sourceIndex, targetScopeId, targetIndex);
       if (!organization) return;
-      await handlePatchBookOrganization(activeBookDoc.name, organization);
+      await handlePatchBookOrganization(baseDoc.name, organization);
     },
-    [activeBookDoc, loadingBook, handlePatchBookOrganization],
+    [loadingBook, handlePatchBookOrganization],
   );
 
   const handleDuplicateEntry = useCallback(
-    async (uid, bookName = activeBookDoc?.name) => {
+    async (uid, bookName = activeBookDocRef.current?.name) => {
       if (!bookName) return;
-      const doc = (await fetchWorldBook(bookName))?.book;
+      const isEditingActiveBook =
+        activeBookDocRef.current && activeBookDocRef.current.name === bookName;
+      const doc = isEditingActiveBook
+        ? activeBookDocRef.current
+        : (await fetchWorldBook(bookName))?.book;
       if (!doc) return;
       const idx = doc.entries.findIndex((e) => Number(e.uid) === Number(uid));
       if (idx < 0) return;
@@ -716,20 +1039,32 @@ export function useWorldsWorkspace({
         clone,
         ...doc.entries.slice(idx + 1),
       ];
+      if (isEditingActiveBook) {
+        applyDraftBookDoc({ ...doc, entries: nextEntries }, { immediate: true });
+        return clone;
+      }
       const updated = await persistBookEntries(doc.name, nextEntries, doc.rawBookExtra);
       return updated?.entries?.find((entry) => Number(entry.uid) === nextUid) || clone;
     },
-    [activeBookDoc, persistBookEntries],
+    [applyDraftBookDoc, persistBookEntries],
   );
 
   const handleDeleteEntries = useCallback(
-    async (uids = [], bookName = activeBookDoc?.name) => {
+    async (uids = [], bookName = activeBookDocRef.current?.name) => {
       if (!bookName || uids.length === 0) return;
-      const doc = (await fetchWorldBook(bookName))?.book;
+      const isEditingActiveBook =
+        activeBookDocRef.current && activeBookDocRef.current.name === bookName;
+      const doc = isEditingActiveBook
+        ? activeBookDocRef.current
+        : (await fetchWorldBook(bookName))?.book;
       if (!doc) return;
       const removeSet = new Set(uids.map(Number));
       const nextEntries = doc.entries.filter((e) => !removeSet.has(Number(e.uid)));
-      await persistBookEntries(doc.name, nextEntries, doc.rawBookExtra);
+      if (isEditingActiveBook) {
+        applyDraftBookDoc({ ...doc, entries: nextEntries }, { immediate: true });
+      } else {
+        await persistBookEntries(doc.name, nextEntries, doc.rawBookExtra);
+      }
       if (
         editingLoreTarget &&
         editingLoreTarget.bookName === doc.name &&
@@ -738,29 +1073,31 @@ export function useWorldsWorkspace({
         setEditingLoreTarget(null);
       }
     },
-    [activeBookDoc, editingLoreTarget, persistBookEntries],
+    [editingLoreTarget, applyDraftBookDoc, persistBookEntries],
   );
 
   const handleBulkSetEntriesEnabled = useCallback(
     async (uids = [], enabled = true) => {
-      if (!activeBookDoc || uids.length === 0) return;
+      const baseDoc = activeBookDocRef.current;
+      if (!baseDoc || uids.length === 0) return;
       const idSet = new Set(uids.map(Number));
-      const nextEntries = activeBookDoc.entries.map((e) =>
+      const nextEntries = baseDoc.entries.map((e) =>
         idSet.has(Number(e.uid)) ? { ...e, disable: !enabled } : e,
       );
-      await persistBookEntries(activeBookDoc.name, nextEntries, activeBookDoc.rawBookExtra);
+      applyDraftBookDoc({ ...baseDoc, entries: nextEntries }, { immediate: true });
     },
-    [activeBookDoc, persistBookEntries],
+    [applyDraftBookDoc],
   );
 
   const handleBulkSetEntriesStrategy = useCallback(async (uids = [], strategy) => {
-    if (!activeBookDoc || !uids.length || !['auto', 'keywords_only', 'constant'].includes(strategy)) return;
+    const baseDoc = activeBookDocRef.current;
+    if (!baseDoc || !uids.length || !['auto', 'keywords_only', 'constant'].includes(strategy)) return;
     const ids = new Set(uids.map(Number));
-    const entries = activeBookDoc.entries.map((entry) => ids.has(Number(entry.uid))
+    const entries = baseDoc.entries.map((entry) => ids.has(Number(entry.uid))
       ? { ...entry, constant: strategy === 'constant', retrievalMode: strategy === 'constant' ? entry.retrievalMode : strategy }
       : entry);
-    await persistBookEntries(activeBookDoc.name, entries, activeBookDoc.rawBookExtra);
-  }, [activeBookDoc, persistBookEntries]);
+    applyDraftBookDoc({ ...baseDoc, entries }, { immediate: true });
+  }, [applyDraftBookDoc]);
 
   const handleEditorEntryAction = useCallback((action, target) => {
     if (!target || target.isNew) return;
@@ -788,9 +1125,20 @@ export function useWorldsWorkspace({
         const entry = doc?.entries?.find((candidate) => Number(candidate.uid) === Number(item.uid));
         if (!entry) throw new Error('Lore entry no longer exists');
         onOpenEditorBefore?.();
+        const diskSnap = serializeWorldBookComparable(doc);
+        cleanBookSnapshotRef.current = diskSnap;
+        setCleanBookSnapshot(diskSnap);
         setSelectedBookName(doc.name);
-        setActiveBookDoc(doc);
-        setEditingLoreTarget({ bookName: doc.name, entry: normalizeLoreEntry(entry, entry.uid), isNew: false });
+        const pendingDraft = authoritativeDraftRef.current;
+        const effectiveDoc =
+          pendingDraft && pendingDraft.bookName === doc.name
+            ? applyWorldDraftToDiskBook(doc, pendingDraft)
+            : doc;
+        activeBookDocRef.current = effectiveDoc;
+        setActiveBookDoc(effectiveDoc);
+        const effectiveEntry =
+          effectiveDoc.entries.find((candidate) => Number(candidate.uid) === Number(item.uid)) || entry;
+        setEditingLoreTarget({ bookName: doc.name, entry: normalizeLoreEntry(effectiveEntry, effectiveEntry.uid), isNew: false });
       } catch (err) {
         pushToast?.({ message: err?.message || 'Failed to open lore entry', tone: 'error' });
       }
@@ -809,6 +1157,11 @@ export function useWorldsWorkspace({
         mode,
       });
       if (res?.sourceBook && res.sourceBook.name === activeBookDoc.name) {
+        clearWorldDraftPersistence({ immediate: true });
+        const nextSnap = serializeWorldBookComparable(res.sourceBook);
+        cleanBookSnapshotRef.current = nextSnap;
+        setCleanBookSnapshot(nextSnap);
+        activeBookDocRef.current = res.sourceBook;
         setActiveBookDoc(res.sourceBook);
       }
       if (res?.worlds) syncList(res.worlds);
@@ -831,6 +1184,10 @@ export function useWorldsWorkspace({
     selectedBookName,
     activeBookDoc,
     loadingBook,
+    savingBook,
+    isCurrentBookDirty,
+    handleSaveActiveBook,
+    handleRevertActiveBook,
     editingLoreTarget,
     setEditingLoreTarget,
     loreEditorSheetRef,

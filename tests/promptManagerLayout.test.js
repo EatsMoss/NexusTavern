@@ -17,7 +17,7 @@ describe('Prompt Manager compact layout', () => {
   });
 
   it('reuses Definitions secondary tabs and retains every filter', () => {
-    const tabs = component.slice(component.indexOf('<BookmarkRibbons'), component.indexOf('<div ref={rootListRef}'));
+    const tabs = component.slice(component.indexOf('<BookmarkRibbons'), component.indexOf('<div className="bb-pm-list'));
     assert.match(tabs, /variant="secondary"/);
     assert.match(tabs, /activeId=\{filterMode\}/);
     assert.match(tabs, /onChange=\{setFilterMode\}/);
@@ -99,26 +99,20 @@ describe('Prompt Manager compact layout', () => {
     assert.doesNotMatch(child.slice(child.indexOf('<button'), child.indexOf('</button>')), /<Switch/);
   });
 
-  it('reserves existing action columns while keeping keyboard, touch and raw token access', () => {
-    assert.match(css, /--bb-pm-copy-width: 0px;/);
-    assert.match(css, /--bb-pm-unlink-width: 0px;/);
-    assert.match(css, /\n\.bb-pm-cols:has\(\.bb-pm-act-btn:not\(\.is-danger\)\)\s*\{\s*--bb-pm-copy-width: var\(--bb-pm-action-size\);/);
-    assert.match(css, /\n\.bb-pm-cols:has\(\.bb-pm-act-btn\.is-danger\)\s*\{\s*--bb-pm-unlink-width: var\(--bb-pm-action-size\);/);
-    for (const rule of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-      if (/:hover|:focus/.test(rule[1])) {
-        assert.doesNotMatch(rule[2], /--bb-pm-(?:copy|unlink)-width:/);
-      }
-    }
+  it('swaps hover actions into the token slot and aligns switches cleanly', () => {
+    assert.match(css, /\.bb-pm-cols\s*\{[^}]*grid-template-columns: max-content 34px;/);
+    assert.match(css, /\.bb-pm-cols:has\(\.bb-pm-tokens-raw\)\s*\{\s*grid-template-columns: max-content max-content 34px;/);
+    assert.match(css, /\.bb-pm-token-action-slot\s*\{[^}]*display: inline-grid;/);
+    assert.match(css, /\.bb-pm-row:hover \.bb-pm-token-action-slot \.bb-pm-token-slot/);
     assert.match(css, /\.bb-pm-act-btn\s*\{[^}]*opacity: 0;[^}]*pointer-events: none;[^}]*transition: opacity 0\.12s ease/);
     assert.match(css, /\.bb-pm-row:focus-within \.bb-pm-act-btn/);
     assert.match(css, /\.bb-pm-group-header:focus-within \.bb-pm-act-btn/);
     assert.match(css, /@media \(hover: none\), \(pointer: coarse\)/);
     assert.match(css, /--bb-pm-action-size: 32px;/);
-    assert.match(css, /\.bb-pm-cols:has\(\.bb-pm-tokens-raw\)\s*\{\s*grid-template-columns: max-content max-content 36px;/);
     assert.match(css, /\.bb-pm-group-tag-chip\s*\{\s*display: block;[^}]*text-overflow: ellipsis;/);
     for (const selector of ['.bb-pm-row', '.bb-pm-group-header']) {
       const block = css.slice(css.indexOf(`\n${selector} {`)).split('}')[0];
-      assert.match(block, /min-height: var\(--bb-list-row-height, 42px\)/);
+      assert.match(block, /min-height: var\(--bb-list-row-compact-height, 38px\)/);
     }
   });
 });

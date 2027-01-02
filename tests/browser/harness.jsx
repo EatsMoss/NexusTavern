@@ -22,6 +22,8 @@ import { ComposerLayoutFixture } from './composerLayoutFixture.jsx';
 import { ModelIconsFixture } from './modelIconsFixture.jsx';
 import { TimelineStartFixture } from './timelineStartFixture.jsx';
 import { MessageOpacityFixture } from './messageOpacityFixture.jsx';
+import { TopBarChatPopoverFixture } from './topBarChatPopoverFixture.jsx';
+import { TopBarNavigationFixture } from './topBarNavigationFixture.jsx';
 
 function Editor() {
   const [draft, setDraft] = useState('');
@@ -106,6 +108,8 @@ createRoot(document.getElementById('root')).render(fixture === 'message-opacity'
     : fixture === 'prompts-page' ? <React.StrictMode><PromptsPageFixture /></React.StrictMode>
     : fixture === 'compact-cards' ? <CompactCardsFixture />
     : fixture === 'composer-layout' ? <ComposerLayoutFixture />
+    : fixture === 'topbar-chat-popover' ? <TopBarChatPopoverFixture />
+    : fixture === 'topbar-navigation' ? <TopBarNavigationFixture />
     : fixture === 'plugin-manager' ? <React.StrictMode><PluginManagerFixture /></React.StrictMode>
       : fixture === 'plugin-contributions' ? <React.StrictMode><PluginContributionsFixture /></React.StrictMode>
          : fixture === 'plugin-model-picker' ? <PluginModelPickerFixture />

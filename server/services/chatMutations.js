@@ -13,8 +13,11 @@ import {
 import { chatSwipeContinuationStore } from './chatSwipeContinuationStore.js';
 import {
   readUserSettings,
+  getFullCharacterCard,
   invalidateCardStoreCaches,
 } from './cardStore.js';
+import { getGroupById, registerGroupChatFile } from './groupStore.js';
+import { formatGroupChatTitle } from '../../src/core/groups/groupPromptModel.js';
 import { resolveActiveRegexScriptsServer } from './regexStore.js';
 import { readCustomizationConfig } from './customizationStore.js';
 import {
@@ -24,6 +27,7 @@ import {
 import { applyTextFormattingRules } from '../../src/core/messages/messageDecorator.js';
 import { applyMacroVariableChanges, hasMacroVariableChanges } from '../../src/core/macros/macroState.js';
 import {
+  GROUP_CHATS_DIR,
   resolveCharacterChatDir,
   resolveChatFilePath,
   readParsedJsonlChat,
@@ -872,6 +876,106 @@ export async function deleteChatMessagesBatch(
   });
 }
 
+export async function createNewGroupChat(groupId, options = {}) {
+  fs.mkdirSync(GROUP_CHATS_DIR, { recursive: true });
+  return withFileMutation(GROUP_CHATS_DIR, async () => {
+    const group = getGroupById(groupId);
+    if (!group) {
+      throw new Error(`Group not found: ${groupId}`);
+    }
+    const {
+      greetingText = null,
+      introTitle = null,
+      customFileName = null,
+    } = options || {};
+
+    const settings = readUserSettings();
+    const personasMap = settings?.power_user?.personas || {};
+    const activePersonaAvatar = settings?.user_avatar || '';
+    const userName =
+      (activePersonaAvatar && personasMap[activePersonaAvatar]) ||
+      settings.username ||
+      'User';
+
+    const scenarioCardObj = group.scenarioCard ? getFullCharacterCard(group.scenarioCard) : null;
+    const scenarioName = scenarioCardObj?.name || (group.scenarioCard ? group.scenarioCard.replace(/\.[^.]+$/, '') : '');
+    // A newly created group reserves its ID as chat_id without creating a history file.
+    const chatIds = [...new Set(
+      [...(Array.isArray(group.chats) ? group.chats : []), group.chatId]
+        .map((id) => path.basename(String(id || '').trim()).replace(/\.jsonl$/i, ''))
+        .filter(Boolean),
+    )].filter((id) => id !== group.id || fs.existsSync(path.join(GROUP_CHATS_DIR, `${id}.jsonl`)));
+    // Keep numbering after legacy, renamed or deleted chats, including gaps in saved numbers.
+    const lastChatNumber = chatIds.reduce((last, id) => {
+      const number = Number(id.match(/\bgroup #(\d+)(?=\s|$)/i)?.[1]);
+      return Number.isSafeInteger(number) && number > last ? number : last;
+    }, chatIds.length);
+    const chatTitle = String(introTitle || '').trim() || formatGroupChatTitle({ scenarioName, chatNumber: lastChatNumber + 1 });
+    const safePrefix = chatTitle.replace(/[<>:"/\\|?*]+/g, '_').trim();
+    const baseChatId = customFileName
+      ? path.basename(String(customFileName)).replace(/\.jsonl$/i, '')
+      : safePrefix;
+    let fileName = `${baseChatId}.jsonl`;
+    let filePath = path.join(GROUP_CHATS_DIR, fileName);
+    let collisionNumber = 0;
+    while (!customFileName && fs.existsSync(filePath)) {
+      collisionNumber += 1;
+      // Different groups can share a display title; disambiguate only the storage filename.
+      fileName = `${baseChatId} - ${group.id}${collisionNumber > 1 ? ` (${collisionNumber})` : ''}.jsonl`;
+      filePath = path.join(GROUP_CHATS_DIR, fileName);
+    }
+    if (fs.existsSync(filePath)) {
+      throw new Error('A group chat with this filename already exists.');
+    }
+
+    const header = {
+      chat_metadata: {
+        group_id: group.id,
+        note_prompt: '',
+        note_interval: 1,
+        note_position: 1,
+        note_depth: 4,
+        note_role: 0,
+        tainted: false,
+        timedWorldInfo: { sticky: {}, cooldown: {} },
+        integrity: crypto.randomUUID(),
+        chat_title: chatTitle,
+        timeline_title: chatTitle,
+        ...(introTitle ? { intro_title: String(introTitle).trim() } : {}),
+      },
+      user_name: userName,
+      character_name: group.name,
+    };
+
+    const messages = [];
+    const customGreeting = typeof greetingText === 'string' && greetingText.trim() ? greetingText.trim() : '';
+    const scenarioGreeting = customGreeting || String(scenarioCardObj?.first_mes || '').trim();
+    if (scenarioGreeting) {
+      const sendDate = formatSillyTavernSendDate();
+      messages.push({
+        name: scenarioCardObj?.name || group.name,
+        is_user: false,
+        is_system: false,
+        send_date: sendDate,
+        mes: scenarioGreeting,
+        ...(group.scenarioCard ? { force_avatar: group.scenarioCard } : {}),
+        swipes: [scenarioGreeting],
+        swipe_id: 0,
+        swipe_info: [{ send_date: sendDate, extra: { bias: null } }],
+        extra: {
+          bias: null,
+          token_count: estimateTokenCount(scenarioGreeting),
+        },
+      });
+    }
+
+    await writeParsedJsonlChat(filePath, header, messages);
+    await registerGroupChatFile(group.id, fileName);
+
+    return getChatWindow(group.id, { fileName, limit: 20, isGroup: true });
+  });
+}
+
 export async function createNewCharacterChat(avatarOrFolder, options = {}) {
   return withFileMutation(resolveCharacterChatDir(avatarOrFolder).dirPath, async () => {
     const {
@@ -1008,13 +1112,15 @@ export async function createNewCharacterChat(avatarOrFolder, options = {}) {
  * inclusive and trims everything after it in the newly created branch.
  */
 export async function branchCharacterChat(avatarOrFolder, sourceFileName, options = {}) {
-  return withFileMutation(resolveCharacterChatDir(avatarOrFolder).dirPath, () => withChatMutation(resolveChatFilePath(avatarOrFolder, sourceFileName).filePath, async () => {
+  const isGroup = Boolean(options?.isGroup);
+  const lockDir = isGroup ? GROUP_CHATS_DIR : resolveCharacterChatDir(avatarOrFolder).dirPath;
+  return withFileMutation(lockDir, () => withChatMutation(resolveChatFilePath(avatarOrFolder, sourceFileName, isGroup).filePath, async () => {
     const { upToMessageIndex = null } = options || {};
-    const { dirPath } = resolveCharacterChatDir(avatarOrFolder);
+    const dirPath = isGroup ? GROUP_CHATS_DIR : resolveCharacterChatDir(avatarOrFolder).dirPath;
     const { fileName: resolvedSource, filePath: sourcePath } = resolveChatFilePath(
       avatarOrFolder,
       sourceFileName,
-      false,
+      isGroup,
     );
 
     const parsed = readParsedJsonlChat(sourcePath);
@@ -1084,15 +1190,18 @@ export async function branchCharacterChat(avatarOrFolder, sourceFileName, option
 
     const clonedMessages = sourceSlice.map((m) => structuredClone(m));
     await writeParsedJsonlChat(newFilePath, newHeader, clonedMessages);
+    if (isGroup) {
+      await registerGroupChatFile(avatarOrFolder, newFileName);
+    }
 
-    return getChatWindow(avatarOrFolder, { fileName: newFileName, limit: 20 });
+    return getChatWindow(avatarOrFolder, { fileName: newFileName, limit: 20, isGroup });
   }));
 }
 
 /**
  * Deletes one or more `.jsonl` chat files for a character (saving a backup first).
  */
-export async function deleteCharacterChatFiles(avatarOrFolder, fileNames = []) {
+export async function deleteCharacterChatFiles(avatarOrFolder, fileNames = [], { isGroup = false } = {}) {
   const targets = Array.isArray(fileNames) ? fileNames : [fileNames];
   const uniqueNames = Array.from(
     new Set(
@@ -1106,7 +1215,9 @@ export async function deleteCharacterChatFiles(avatarOrFolder, fileNames = []) {
     throw new Error('At least one valid .jsonl chat file is required');
   }
 
-  const { chatFolder, dirPath } = resolveCharacterChatDir(avatarOrFolder);
+  const { chatFolder, dirPath } = isGroup
+    ? { chatFolder: 'group chats', dirPath: GROUP_CHATS_DIR }
+    : resolveCharacterChatDir(avatarOrFolder);
   const deleted = [];
 
   for (const name of uniqueNames) {

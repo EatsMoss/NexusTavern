@@ -58,6 +58,7 @@ export function CenterWorkspaceSheets({
   onContinueLastRp,
   onOpenLorebookFromAssistant,
   onOpenSettingsFromAssistant,
+  onOpenIntros,
   onExitSandbox,
   leftTomeInset = 0,
   rightTomeInset = 0,
@@ -563,9 +564,44 @@ export function CenterWorkspaceSheets({
     );
   }
 
+  const activeGroupRoster = characterWs?.isGroupSelected && characterWs?.activeGroup
+    ? (() => {
+        const cardMap = new Map();
+        for (const c of characterWs.cards || []) {
+          if (c?.id) cardMap.set(c.id, c);
+          if (c?.avatar) cardMap.set(c.avatar, c);
+        }
+        const scenarioCard = characterWs.activeGroup.scenarioCard
+          ? cardMap.get(characterWs.activeGroup.scenarioCard) || null
+          : null;
+        const memberObjs = (characterWs.activeGroup.members || [])
+          .map((avatar) => {
+            const c = cardMap.get(avatar);
+            return {
+              id: avatar,
+              avatar,
+              name: c?.name || avatar.replace(/\.[^.]+$/, ''),
+              nickname: c?.nickname || '',
+              thumbnailUrl: c?.thumbnailUrl || c?.avatarUrl || null,
+              avatarUrl: c?.avatarUrl || c?.thumbnailUrl || null,
+            };
+          });
+        return {
+          scenarioPortraitUrl:
+            scenarioCard?.thumbnailUrl ||
+            scenarioCard?.avatarUrl ||
+            characterWs.activeGroup.scenarioThumbnailUrl ||
+            characterWs.activeGroup.scenarioAvatarUrl ||
+            null,
+          members: memberObjs,
+        };
+      })()
+    : null;
+
   return (
     <>
     <ChatViewport
+        groupRoster={activeGroupRoster}
         displayTransform={displayTransform}
         pluginMessageActions={pluginMessageActions}
       renderImageGenerationSettings={comfyWorkspace?.connection && comfyWorkspace?.config.imported?.prompt
@@ -583,6 +619,7 @@ export function CenterWorkspaceSheets({
       switchingCharacter={chat.isSwitchingCharacter}
       onOpenCreateCharacter={() => characterWs.handleOpenCreateCharacterModal('create')}
       onOpenImportCharacter={() => characterWs.handleOpenCreateCharacterModal('import')}
+      onOpenIntros={onOpenIntros}
       timelinesOpen={timelinesOpen}
       timelineAvatar={
         chat.committedChatCardId === characterWs.selectedCardId ? characterWs.selectedCardId : ''

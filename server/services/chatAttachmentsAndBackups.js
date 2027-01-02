@@ -16,6 +16,7 @@ import {
 import { buildZipBuffer, extractZipEntries } from '../utils/zipBuilder.js';
 import { createChatBackupStore } from './chatBackupStore.js';
 import {
+  GROUP_CHATS_DIR,
   resolveCharacterChatDir,
   formatSillyTavernSendDate,
   formatSillyTavernChatFilename,
@@ -24,6 +25,7 @@ import {
   classifyServerAttachment,
   normalizeStAssetClientUrl,
 } from './chatJsonlCodec.js';
+import { getGroupById, registerGroupChatFile } from './groupStore.js';
 
 export const BACKUPS_DIR = path.join(DEFAULT_USER_DIR, 'backups');
 
@@ -193,21 +195,38 @@ export function buildSillyTavernAttachmentExtra(attachments = []) {
 /**
  * Packs all `.jsonl` chat files for a character into a single `.zip` archive.
  */
-export function exportCharacterChatsZip(avatarOrFolder) {
-  const { chatFolder, dirPath, card } = resolveCharacterChatDir(avatarOrFolder);
+export function exportCharacterChatsZip(avatarOrFolder, { isGroup = false } = {}) {
+  const group = isGroup ? getGroupById(avatarOrFolder) : null;
+  if (isGroup && !group) {
+    throw new Error(`Group not found: ${avatarOrFolder}`);
+  }
+  const { chatFolder, dirPath, card } = isGroup
+    ? { chatFolder: 'group chats', dirPath: GROUP_CHATS_DIR, card: null }
+    : resolveCharacterChatDir(avatarOrFolder);
   const zipEntries = [];
 
   if (fs.existsSync(dirPath)) {
-    const entries = fs
-      .readdirSync(dirPath, { withFileTypes: true })
-      .filter((e) => e.isFile() && e.name.toLowerCase().endsWith('.jsonl'))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const fileNames = isGroup
+      ? Array.from(
+          new Set(
+            [...(Array.isArray(group.chats) ? group.chats : []), group.chatId]
+              .map((x) => path.basename(String(x || '').trim()).replace(/\.jsonl$/i, ''))
+              .filter(Boolean)
+              .map((cid) => `${cid}.jsonl`),
+          ),
+        ).sort((a, b) => a.localeCompare(b))
+      : fs
+          .readdirSync(dirPath, { withFileTypes: true })
+          .filter((e) => e.isFile() && e.name.toLowerCase().endsWith('.jsonl'))
+          .map((e) => e.name)
+          .sort((a, b) => a.localeCompare(b));
 
-    for (const entry of entries) {
-      const fullPath = path.join(dirPath, entry.name);
+    for (const fileName of fileNames) {
+      const fullPath = path.join(dirPath, fileName);
+      if (!fs.existsSync(fullPath)) continue;
       try {
         zipEntries.push({
-          fileName: entry.name,
+          fileName,
           buffer: fs.readFileSync(fullPath),
           compress: true,
         });
@@ -217,7 +236,7 @@ export function exportCharacterChatsZip(avatarOrFolder) {
     }
   }
 
-  const rawLabel = card?.name || chatFolder || 'character';
+  const rawLabel = (isGroup ? group?.name : card?.name) || chatFolder || 'character';
   const safeStem =
     String(rawLabel)
       .replace(/[<>:"/\\|?*\x00-\x1F]/g, '_')
@@ -349,15 +368,22 @@ function buildSafeUniqueChatFileName(dirPath, rawFileName, fallbackPrefix = 'Cha
  * Imports one or more `.jsonl` / `.json` chat files or `.zip` archives of chats
  * into a character's chat folder (`data/default-user/chats/<chatFolder>/`).
  */
-export async function importCharacterChats(avatarOrFolder, rawItems = []) {
-  return withFileMutation(resolveCharacterChatDir(avatarOrFolder).dirPath, async () => {
+export async function importCharacterChats(avatarOrFolder, rawItems = [], { isGroup = false } = {}) {
+  const lockDir = isGroup ? GROUP_CHATS_DIR : resolveCharacterChatDir(avatarOrFolder).dirPath;
+  return withFileMutation(lockDir, async () => {
   if (!Array.isArray(rawItems) || rawItems.length === 0) {
     throw new Error('No chat files provided for import');
   }
 
-  const { chatFolder, dirPath, card } = resolveCharacterChatDir(avatarOrFolder);
+  const group = isGroup ? getGroupById(avatarOrFolder) : null;
+  if (isGroup && !group) {
+    throw new Error(`Group not found: ${avatarOrFolder}`);
+  }
+  const { chatFolder, dirPath, card } = isGroup
+    ? { chatFolder: 'group chats', dirPath: GROUP_CHATS_DIR, card: null }
+    : resolveCharacterChatDir(avatarOrFolder);
   const settings = readUserSettings();
-  const fallbackCharName = card?.name || chatFolder || 'Character';
+  const fallbackCharName = (isGroup ? group?.name : card?.name) || chatFolder || 'Character';
   const fallbackUserName = settings?.username || 'User';
 
   if (!fs.existsSync(dirPath)) {
@@ -431,6 +457,9 @@ export async function importCharacterChats(avatarOrFolder, rawItems = []) {
       const targetPath = path.join(dirPath, targetName);
       await writeFileAtomic(targetPath, normalizedPayload, 'utf8');
       invalidateChatFileCache(targetPath);
+      if (isGroup && group?.id) {
+        await registerGroupChatFile(group.id, targetName);
+      }
       imported.push(targetName);
     } catch (err) {
       errors.push(`${candidate.fileName}: ${err.message}`);

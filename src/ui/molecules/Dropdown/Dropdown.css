@@ -10,6 +10,12 @@
   width: 100%;
 }
 
+.bb-dropdown-option-content {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .bb-dropdown-label-row {
   display: flex;
   align-items: center;

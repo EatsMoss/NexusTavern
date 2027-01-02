@@ -63,17 +63,34 @@ export function useChatWorkspace({
   pushToast,
   beforeSend,
 }) {
-  const sessionState = useChatSessionState({ hasActiveCharacter, selectedCardId });
-  const catalog = useChatCatalog({ sessionState, selectedCardIdRef, selectedCardId });
-  const window = useChatWindow({ sessionState, catalog, setTimelinesOpen, selectedCardIdRef, sessionPersonaHintRef, syncSessionPersona, recordSessionPointer, scrollToChatBottom, selectedCardId, commitLoadedActiveCard, consumeRestoredChatFile, finishBootSplash, pushToast, activeCardFull });
+  const sessionState = useChatSessionState({ hasActiveCharacter, selectedCardId, groups });
+  const { isGroup, isGroupRef } = sessionState;
+  const catalog = useChatCatalog({ sessionState, selectedCardIdRef, selectedCardId, isGroup, isGroupRef });
+  const window = useChatWindow({ sessionState, catalog, setTimelinesOpen, selectedCardIdRef, sessionPersonaHintRef, syncSessionPersona, recordSessionPointer, scrollToChatBottom, selectedCardId, isGroup, isGroupRef, groups, commitLoadedActiveCard, consumeRestoredChatFile, finishBootSplash, pushToast, activeCardFull });
   const navigation = useChatNavigation({ sessionState, window, catalog, runWithWorkspaceUnsavedGuard, setTimelinesOpen, setEditingPromptSelection, setEditingIntroTarget, setEditingLoreTarget, setCreateCharacterModalOpen, setPersonaModalOpen, setSheetExpanded, setRightTab, scrollToChatBottom, isMobile, setRightOpen, setLeftOpen, setLeftTab, selectedCardId });
-  const presentation = useChatPresentation({ sessionState, hasActiveCharacter, selectedCardId, cards, activeCharacter, patchCardChatSummary, activeCardFull, matchedActiveCardFull });
-  const generation = useChatGeneration({ sessionState, window, selectedCardId, activeCharacter, activeCardFull, personaName, personaDescription, activePersonaAvatar, activeOpenaiDoc, apiHubState, setApiHubState, pushToast });
-  const libraryActions = useChatLibraryActions({ sessionState, window, catalog, generation, selectedCardId, sessionPersonaHintRef, syncSessionPersona, recordSessionPointer, patchCardChatSummary, pushToast, forgetDeletedCharacterChats, activeCardFull, groups, handleDeleteCard, setTimelinesOpen, activeIntroIdx, setActiveIntroIdx, scrollToChatBottom, selectedCardIdRef });
-  const messageMutations = useChatMessageMutations({ window, sessionState, generation, syncSessionPersona, selectedCardId, selectedCardIdRef, pushToast, activeCardFull, groups });
+  const presentation = useChatPresentation({
+    sessionState, hasActiveCharacter, selectedCardId, cards, groups,
+    activeCharacter, patchCardChatSummary, activeCardFull, matchedActiveCardFull,
+  });
+  const generation = useChatGeneration({
+    sessionState, window, selectedCardId, isGroup, activeCharacter,
+    activeCardFull, personaName, personaDescription, activePersonaAvatar,
+    activeOpenaiDoc, apiHubState, setApiHubState, pushToast,
+  });
+  const libraryActions = useChatLibraryActions({
+    sessionState, window, catalog, generation, selectedCardId, isGroup,
+    sessionPersonaHintRef, syncSessionPersona, recordSessionPointer,
+    patchCardChatSummary, pushToast, forgetDeletedCharacterChats,
+    activeCardFull, groups, handleDeleteCard, setTimelinesOpen, activeIntroIdx,
+    setActiveIntroIdx, scrollToChatBottom, selectedCardIdRef,
+  });
+  const messageMutations = useChatMessageMutations({
+    window, sessionState, generation, syncSessionPersona, selectedCardId,
+    selectedCardIdRef, isGroup, pushToast, activeCardFull, groups,
+  });
   const attachments = useChatAttachments({ sessionState, generation, messageMutations, selectedCardId, selectedCardIdRef, pushToast });
   const timelines = useChatTimelines({ sessionState, generation, window, selectedCardId, setCardSaveStatus, groups, selectedCardIdRef, sessionPersonaHintRef, syncSessionPersona, setTimelinesOpen, pushToast, recordSessionPointer, isMobile, setLeftOpen, activeIntroIdx, patchCardChatSummary });
-  const composerActions = useChatComposerActions({ generation, presentation, sessionState, libraryActions, selectedCardId, selectedCardIdRef, beforeSend, activeIntroIdx, recordSessionPointer, personaName, activePersonaAvatar, sessionPersonaHintRef, patchCardChatSummary, scrollToChatBottom });
+  const composerActions = useChatComposerActions({ generation, presentation, sessionState, libraryActions, selectedCardId, selectedCardIdRef, isGroup, beforeSend, activeIntroIdx, recordSessionPointer, personaName, activePersonaAvatar, sessionPersonaHintRef, patchCardChatSummary, scrollToChatBottom });
   const stableCommands = useChatStableCommands({ messageMutations, composerActions, attachments, timelines });
   const pluginContext = useChatContextPort({ sessionState, generation, selectedCardIdRef, hasActiveCharacter, composerRef: chatComposerRef,
     refresh: () => window.openChatFileWindow(selectedCardIdRef.current, sessionState.activeChatFile, { force: true }) });
@@ -164,6 +181,7 @@ export function useChatWorkspace({
     setChatRenameDialog: sessionState.setChatRenameDialog,
     savingChatRename: sessionState.savingChatRename,
     handleOpenRenameChatBranch: timelines.handleOpenRenameChatBranch,
+    handleRenameChatBranch: timelines.handleRenameChatBranch,
     handleOpenRenameTimeline: timelines.handleOpenRenameTimeline,
     handleSaveChatRename: timelines.handleSaveChatRename,
     handleRemoveCheckpointFromRenameDialog: timelines.handleRemoveCheckpointFromRenameDialog,

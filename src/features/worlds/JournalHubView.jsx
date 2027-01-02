@@ -10,6 +10,7 @@ import {
   SectionHeading,
   PanelScreenHeader,
   KebabMenu,
+  VirtualTree,
 } from '@ui/index.js';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { groupWorldsByLibraryFolder } from '@core/worlds/worldBookOrganization.js';
@@ -24,7 +25,6 @@ import {
 } from '@core/hooks/touchGestureMath.js';
 import {
   findLibraryScrollParent,
-  measureDirectSlots,
   hitTestSameStack,
   computeSlotDisplacement,
   computeDropSlotIndicator,
@@ -37,8 +37,11 @@ const LIB_DRAG_THRESHOLD_PX = 5;
 const LIB_AUTO_SCROLL_EDGE_PX = 52;
 const LIB_AUTO_SCROLL_MAX_STEP_PX = 12;
 const BOOK_DRAG_HEIGHT_PX = 58;
+const LIBRARY_FOLDER_LAYOUT = { gap: 6, groupGap: 4, groupPadding: 3, itemHeight: 58, headerHeight: 42 };
+const LIBRARY_BOOK_LAYOUT = { gap: 6, itemHeight: 58 };
 
 export function JournalHubView({
+  scrollRef = null,
   worlds = [],
   revealLibraryFolder = null,
   filteredWorlds = [],
@@ -74,10 +77,9 @@ export function JournalHubView({
   const isSearching = Boolean(bookQuery.trim());
 
   const folderStackRef = useRef(null);
-  const rootBooksRef = useRef(null);
+  const folderMetricsRef = useRef(null);
+  const bookMetricsRef = useRef(null);
   const rootDropzoneRef = useRef(null);
-  const folderHeaderRefs = useRef(new Map());
-  const folderBodyRefs = useRef(new Map());
   const suppressToggleRef = useRef(false);
   const groupedRef = useRef(null);
 
@@ -94,8 +96,6 @@ export function JournalHubView({
   const revealedFolderRef = useRef(null);
   useLayoutEffect(() => {
     if (!revealLibraryFolder || revealedFolderRef.current === revealLibraryFolder || isSearching) return;
-    const header = folderHeaderRefs.current.get(revealLibraryFolder.id);
-    if (!header) return;
     revealedFolderRef.current = revealLibraryFolder;
     setCollapsedListFolders((prev) => {
       if (!prev.has(revealLibraryFolder.id)) return prev;
@@ -103,8 +103,19 @@ export function JournalHubView({
       next.delete(revealLibraryFolder.id);
       return next;
     });
-    header.scrollIntoView({ block: 'nearest', behavior: 'auto' });
   }, [revealLibraryFolder, grouped, isSearching]);
+  const folderNodes = useMemo(() => grouped.folders.map((folder, index) => ({
+    key: `folder:${folder.id}`, folder, index,
+    open: !collapsedListFolders.has(folder.id),
+    children: folder.items.map((book, bookIndex) => ({ key: `book:${book.name}`, book, index: bookIndex, scopeId: `folder:${folder.id}` })),
+  })), [grouped.folders, collapsedListFolders]);
+  const bookNodes = useMemo(() => (isSearching ? filteredWorlds : grouped.rootWorlds).map((book, index) => ({
+    key: `book:${book.name}`, book, index, scopeId: 'root',
+  })), [grouped.rootWorlds, filteredWorlds, isSearching]);
+  const pinnedLibraryKeys = useMemo(() => new Set(dragState?.ghostNode
+    ? [dragState.kind === 'folder' ? `folder:${dragState.ghostNode.id}` : `book:${dragState.ghostNode.name}`] : []), [dragState?.ghostNode, dragState?.kind]);
+  const folderRevealRequest = useMemo(() => revealLibraryFolder && !isSearching
+    ? { key: `folder:${revealLibraryFolder.id}` } : null, [revealLibraryFolder, isSearching]);
 
   const buildBookKebabItems = useCallback(
     (w) => [
@@ -222,12 +233,7 @@ export function JournalHubView({
     return map;
   }, [activeContextItems]);
 
-  const attachMapRef = (mapRef, key, el) => {
-    if (el) mapRef.current.set(key, el);
-    else mapRef.current.delete(key);
-  };
-
-const startLibraryDrag = useCallback(
+  const startLibraryDrag = useCallback(
     (e, { kind, source, slotEl, ghostNode }) => {
       if (isSearching) return;
       if (typeof e.button === 'number' && e.button !== 0) return;
@@ -252,31 +258,22 @@ const startLibraryDrag = useCallback(
         dragMode !== 'threshold' ? installTouchDragGuard(() => started) : () => {};
 
       const captureMetrics = () => {
+        const folderMetrics = folderMetricsRef.current?.() || new Map();
         const folderBodies = new Map();
-        for (const [fId, bodyEl] of folderBodyRefs.current.entries()) {
-          if (bodyEl && bodyEl.isConnected) {
-            folderBodies.set(
-              fId,
-              measureDirectSlots(bodyEl, 'data-lib-book-slot', `folder:${fId}`),
-            );
-          }
-        }
         const headers = new Map();
-        for (const [fId, headerEl] of folderHeaderRefs.current.entries()) {
-          if (headerEl && headerEl.isConnected) {
-            headers.set(fId, headerEl.getBoundingClientRect());
-          }
-        }
+        const stack = folderMetrics.get('root');
+        groupedRef.current.folders.forEach((folder, index) => {
+          const body = folderMetrics.get(`folder:${folder.id}`);
+          if (body) folderBodies.set(folder.id, body);
+          const header = stack?.headerRects[index];
+          if (header) headers.set(folder.id, header);
+        });
         return {
-          folderStack: measureDirectSlots(
-            folderStackRef.current,
-            'data-lib-folder-slot',
-            'folders',
-          ),
+          folderStack: stack ? { ...stack, scopeId: 'folders' } : null,
           folderBodies,
           headers,
-          root: measureDirectSlots(rootBooksRef.current, 'data-lib-book-slot', 'root'),
-          folderStackRect: folderStackRef.current?.getBoundingClientRect() || null,
+          root: bookMetricsRef.current?.().get('root') || null,
+          folderStackRect: stack?.containerRect || null,
         };
       };
 
@@ -309,6 +306,7 @@ const startLibraryDrag = useCallback(
 
       const pushState = () => {
         if (!started) return;
+        metrics = captureMetrics();
         latestHover = resolveHover();
         setDragState({
           kind,
@@ -538,16 +536,6 @@ const startLibraryDrag = useCallback(
     <div className="bb-journal-hub__top-actions">
       <Button
         variant="b1"
-        emphasis="filled"
-        size="md"
-        pill
-        icon="plus"
-        onClick={() => onOpenCreateBookModal?.('')}
-      >
-        New Book
-      </Button>
-      <Button
-        variant="b1"
         emphasis="tonal"
         size="md"
         pill
@@ -568,10 +556,6 @@ const startLibraryDrag = useCallback(
               title="Import lorebooks (.json)" onClick={onTriggerImportFiles}>
               Import
             </Button>
-            <Button variant="b1" emphasis="filled" size="sm" icon="plus"
-              title="Create a new lorebook" onClick={() => onOpenCreateBookModal?.('')}>
-              New
-            </Button>
             <KebabMenu size="sm" title="Lorebook library actions" items={[
               { id: 'export-all-lorebooks', label: 'Export All Lorebooks', icon: 'fileExport',
                 disabled: exportingWorlds || worlds.length === 0, onClick: onExportAllBooks },
@@ -584,17 +568,6 @@ const startLibraryDrag = useCallback(
       <div className="bb-journal-hub__library">
         <div className="bb-journal-hub__lib-head">
           <SectionHeading icon="bookAtlas" title={`All Lorebooks${isMobile ? ` (${worlds.length})` : ''}`} />
-          <div className="bb-journal-hub__lib-tools">
-            <Button
-              variant="b2"
-              size="sm"
-              icon="folderPlus"
-              title="Create lorebook folder"
-              onClick={onOpenCreateFolderModal}
-            >
-              New Folder
-            </Button>
-          </div>
         </div>
 
         {(worlds.length > 2 || Boolean(bookQuery)) && (
@@ -617,13 +590,20 @@ const startLibraryDrag = useCallback(
           />
         ) : isSearching ? (
           <div className="bb-journal-book-list">
-            {filteredWorlds.map((world, index) => renderBookSlot(world, index, 'root'))}
+            <VirtualTree nodes={bookNodes} scrollRef={scrollRef} resetKey={bookQuery} resetScroll={false}
+              layoutOptions={LIBRARY_BOOK_LAYOUT} renderItem={(node) => renderBookSlot(node.book, node.index, 'root')} />
           </div>
         ) : (
           <div className="bb-journal-book-list">
-            <div ref={folderStackRef} className="bb-journal-folder-stack">
-              {grouped.folders.map((fld, fIdx) => {
-                const isCollapsed = collapsedListFolders.has(fld.id);
+            <div className="bb-journal-folder-stack">
+              <VirtualTree nodes={folderNodes} scrollRef={scrollRef} listRef={folderStackRef} metricsRef={folderMetricsRef}
+                layoutOptions={LIBRARY_FOLDER_LAYOUT} resetScroll={false} pinnedKeys={pinnedLibraryKeys}
+                revealRequest={folderRevealRequest}
+                slotProps={(node) => ({ 'data-lib-folder-slot': node.index })}
+                renderItem={(node) => renderBookSlot(node.book, node.index, node.scopeId)}
+                renderGroup={(node, virtualChildren, headerRef) => {
+                const { folder: fld, index: fIdx } = node;
+                const isCollapsed = !node.open;
                 const isSource = dragState?.kind === 'folder' && dragState.source.index === fIdx;
                 const displacement = dragState
                   ? computeSlotDisplacement(
@@ -642,7 +622,7 @@ const startLibraryDrag = useCallback(
                     className={`bb-journal-dnd-slot ${isSource ? 'is-dragging-source' : ''}`.trim()}
                   >
                     <CollapsibleTreeGroup
-                      headerRef={(el) => attachMapRef(folderHeaderRefs, fld.id, el)}
+                      headerRef={headerRef}
                       title={fld.name}
                       count={fld.items.length}
                       open={!isCollapsed}
@@ -668,10 +648,9 @@ const startLibraryDrag = useCallback(
                       }
                     >
                       <div
-                        ref={(el) => attachMapRef(folderBodyRefs, fld.id, el)}
                         className="bb-journal-folder-body"
                       >
-                        {fld.items.map((w, bIdx) => renderBookSlot(w, bIdx, `folder:${fld.id}`))}
+                        {virtualChildren}
                         {dragState?.hover?.scopeId === `folder:${fld.id}` &&
                           dragState.hover.mode === 'slot' && (
                             <CollapsibleTreeEmptySlot
@@ -686,7 +665,7 @@ const startLibraryDrag = useCallback(
                     </CollapsibleTreeGroup>
                   </div>
                 );
-              })}
+              }}>
 
               {dragState?.hover?.scopeId === 'folders' && (
                 <CollapsibleTreeEmptySlot
@@ -697,11 +676,13 @@ const startLibraryDrag = useCallback(
                   )}
                 />
               )}
+              </VirtualTree>
             </div>
 
-            <div ref={rootBooksRef} className="bb-journal-root-books">
-              {grouped.rootWorlds.map((w, idx) => renderBookSlot(w, idx, 'root'))}
-
+            <div className="bb-journal-root-books">
+              <VirtualTree nodes={bookNodes} scrollRef={scrollRef} metricsRef={bookMetricsRef}
+                layoutOptions={LIBRARY_BOOK_LAYOUT} resetScroll={false} pinnedKeys={pinnedLibraryKeys}
+                renderItem={(node) => renderBookSlot(node.book, node.index, 'root')}>
               {dragState?.hover?.scopeId === 'root' && dragState.hover.mode === 'slot' && (
                 <CollapsibleTreeEmptySlot
                   style={computeDropSlotIndicator(
@@ -711,6 +692,7 @@ const startLibraryDrag = useCallback(
                   )}
                 />
               )}
+              </VirtualTree>
 
               {grouped.rootWorlds.length === 0 && !isSearching && (
                 <div
@@ -725,6 +707,28 @@ const startLibraryDrag = useCallback(
             </div>
           </div>
         )}
+      </div>
+
+      <div className="bb-journal-hub__footer" role="toolbar" aria-label="Create lorebooks or folders">
+        <Button
+          variant="b1"
+          size="md"
+          icon="folderPlus"
+          title="Create lorebook folder"
+          aria-label="Create folder"
+          className="bb-journal-hub__footer-btn"
+          onClick={onOpenCreateFolderModal}
+        />
+        <Button
+          variant="b1"
+          emphasis="filled"
+          size="md"
+          icon="plusSquare"
+          title="Create a new lorebook"
+          aria-label="Create a new lorebook"
+          className="bb-journal-hub__footer-btn bb-journal-hub__footer-btn--accent-circle"
+          onClick={() => onOpenCreateBookModal?.('')}
+        />
       </div>
 
       {dragState &&

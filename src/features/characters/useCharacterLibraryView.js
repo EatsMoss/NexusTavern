@@ -100,10 +100,11 @@ export function useCharacterLibraryView({ sessionState, isMobile }) {
     );
 
   const visibleGalleryCards = useMemo(() => {
+      const combined = [...cards, ...groups];
       const nonHidden =
         hiddenTagSet.size === 0
-          ? cards
-          : cards.filter(
+          ? combined
+          : combined.filter(
               (card) => !(card.tagIds || card.tags || []).some((tid) => hiddenTagSet.has(String(tid))),
             );
       const filtered = filterCards(nonHidden, {
@@ -112,7 +113,7 @@ export function useCharacterLibraryView({ sessionState, isMobile }) {
         tagNameById,
       });
       return sortCards(filtered, gallery.sortMode);
-    }, [cards, hiddenTagSet, gallery.query, gallery.chipState, tagNameById, gallery.sortMode]);
+    }, [cards, groups, hiddenTagSet, gallery.query, gallery.chipState, tagNameById, gallery.sortMode]);
 
   const visibleGalleryGroups = useMemo(() => {
       const nonHidden =

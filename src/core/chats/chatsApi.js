@@ -5,6 +5,7 @@ function normalizeChatMessageUrls(msg) {
   return {
     ...msg,
     userAvatarUrl: msg.userAvatarUrl ? getAuthorizedAssetUrl(msg.userAvatarUrl) : null,
+    charAvatarUrl: msg.charAvatarUrl ? getAuthorizedAssetUrl(msg.charAvatarUrl) : null,
     attachments: Array.isArray(msg.attachments)
       ? msg.attachments.map((att) => ({
           ...att,
@@ -31,13 +32,16 @@ function normalizeChatWindowResponse(res) {
  * Supports paginated batches via `{ offset, limit }` (default limit = 30).
  */
 export async function fetchCharacterChats(avatarOrFolder, options = {}) {
-  const { offset = 0, limit = 30 } = options;
+  const { offset = 0, limit = 30, isGroup = false } = options;
   const params = new URLSearchParams();
   if (offset !== null && offset !== undefined) {
     params.set('offset', String(offset));
   }
   if (limit !== null && limit !== undefined) {
     params.set('limit', String(limit));
+  }
+  if (isGroup) {
+    params.set('group', 'true');
   }
   const query = params.toString();
   const res = await apiFetchJson(
@@ -169,10 +173,10 @@ export async function fetchChatOlderTokenSummary(avatarOrFolder, options = {}) {
  * Creates a brand-new `.jsonl` chat file for a character (`POST /api/chats/:avatar/new`).
  */
 export async function createNewChat(avatarOrFolder, greetingIndex = 0, options = {}) {
-  const { greetingText = null, introPortraitUrl = null } = options || {};
+  const { greetingText = null, introPortraitUrl = null, isGroup = false } = options || {};
   const res = await apiFetchJson(`/api/chats/${encodeURIComponent(avatarOrFolder)}/new`, {
     method: 'POST',
-    body: { greetingIndex, greetingText, introPortraitUrl },
+    body: { greetingIndex, greetingText, introPortraitUrl, isGroup: Boolean(isGroup) },
   });
   return normalizeChatWindowResponse(res);
 }
@@ -182,8 +186,8 @@ export async function createNewChat(avatarOrFolder, greetingIndex = 0, options =
  * Optional `options.upToMessageIndex` keeps messages `0..upToMessageIndex` inclusive.
  */
 export async function branchCharacterChat(avatarOrFolder, file, options = {}) {
-  const { upToMessageIndex = null } = options || {};
-  const body = { file };
+  const { upToMessageIndex = null, isGroup = false } = options || {};
+  const body = { file, ...(isGroup ? { isGroup: true } : {}) };
   if (upToMessageIndex !== null && upToMessageIndex !== undefined) {
     body.upToMessageIndex = Number(upToMessageIndex);
   }
@@ -197,11 +201,11 @@ export async function branchCharacterChat(avatarOrFolder, file, options = {}) {
 /**
  * Deletes one or more `.jsonl` chat files for a character (`DELETE /api/chats/:avatar`).
  */
-export async function deleteCharacterChats(avatarOrFolder, files = []) {
+export async function deleteCharacterChats(avatarOrFolder, files = [], { isGroup = false } = {}) {
   const list = Array.isArray(files) ? files : [files];
   return apiFetchJson(`/api/chats/${encodeURIComponent(avatarOrFolder)}`, {
     method: 'DELETE',
-    body: { files: list },
+    body: { files: list, isGroup: Boolean(isGroup) },
   });
 }
 
@@ -387,10 +391,10 @@ export async function deleteLegacyBranchBackup(avatarOrFolder, batchId = null) {
  * Exports all `.jsonl` chat files for a character packed as a `.zip` archive
  * (`POST /api/chats/:avatar/export-zip`) and triggers browser download.
  */
-export async function downloadCharacterChatsZip(avatarOrFolder) {
+export async function downloadCharacterChatsZip(avatarOrFolder, { isGroup = false } = {}) {
   const res = await apiFetchJson(
     `/api/chats/${encodeURIComponent(avatarOrFolder)}/export-zip`,
-    { method: 'POST' },
+    { method: 'POST', body: { isGroup: Boolean(isGroup) } },
   );
   if (!res?.zipBase64) {
     throw new Error('Failed to build chats ZIP archive');
@@ -419,12 +423,12 @@ export async function downloadCharacterChatsZip(avatarOrFolder) {
  * Imports one or more `.jsonl` / `.json` chat files or `.zip` chat archives
  * into a character's chat folder (`POST /api/chats/:avatar/import`).
  */
-export async function importCharacterChats(avatarOrFolder, items = []) {
+export async function importCharacterChats(avatarOrFolder, items = [], { isGroup = false } = {}) {
   const res = await apiFetchJson(
     `/api/chats/${encodeURIComponent(avatarOrFolder)}/import`,
     {
       method: 'POST',
-      body: { items },
+      body: { items, ...(isGroup ? { isGroup: true } : {}) },
     },
   );
   if (res && Array.isArray(res.chats)) {
@@ -505,12 +509,13 @@ export async function switchChatMessageSwipe(
   swipeId,
   persist = true,
   limit = 20,
+  isGroup = false,
 ) {
   const res = await apiFetchJson(
     `/api/chats/${encodeURIComponent(avatarOrFolder)}/messages/${messageIndex}/swipe`,
     {
       method: 'POST',
-      body: { file, swipeId, persist, limit },
+      body: { file, swipeId, persist, limit, isGroup: Boolean(isGroup) },
     },
   );
   return normalizeChatWindowResponse(res);
@@ -536,8 +541,9 @@ export async function patchMessageInChat(avatarOrFolder, file, messageIndex, pat
 /**
  * Delta Sync: Deletes a single swipe variant (`DELETE /api/chats/:avatar/messages/:index/swipes/:swipeId`).
  */
-export async function deleteSwipeFromMessage(avatarOrFolder, file, messageIndex, swipeId) {
+export async function deleteSwipeFromMessage(avatarOrFolder, file, messageIndex, swipeId, isGroup = false) {
   const params = new URLSearchParams({ file });
+  if (isGroup) params.set('isGroup', 'true');
   const res = await apiFetchJson(
     `/api/chats/${encodeURIComponent(avatarOrFolder)}/messages/${messageIndex}/swipes/${swipeId}?${params.toString()}`,
     {

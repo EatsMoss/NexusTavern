@@ -154,6 +154,7 @@ export { VirtualTree } from './molecules/VirtualTree/VirtualTree.jsx';
 export { resolveLoreEntryDisplayTitle } from './molecules/LoreEntryRow/loreEntryRowMath.js';
 export {
   LorebookRow,
+  LorebookCardContent,
   LorebookCoverPlaceholder,
 } from './molecules/LorebookCard/LorebookCard.jsx';
 export {

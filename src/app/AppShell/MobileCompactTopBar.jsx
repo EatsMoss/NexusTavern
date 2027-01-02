@@ -172,24 +172,7 @@ export function MobileCompactTopBar({
     return (
       <MobileTopAppBar
         pluginChatActions
-        leading={
-          timelinesOpen ? (
-            <>
-              {menuButton}
-              <Button
-                variant="b2"
-                size="md"
-                icon={<Icon name="arrowLeft" size={24} />}
-                className="bb-mobile-topbar__icon-btn"
-                title="Back to Chat"
-                aria-label="Back to Chat"
-                onClick={chat.handleBackToChat}
-              />
-            </>
-          ) : (
-            menuButton
-          )
-        }
+        leading={menuButton}
         avatarUrl={characterWs.hasActiveCharacter ? chat.activeCharacterAvatarUrl : ''}
         avatarInitials={
           characterWs.hasActiveCharacter ? headerCharacterObj?.initials || 'CH' : 'NT'
@@ -213,13 +196,13 @@ export function MobileCompactTopBar({
               variant={timelinesOpen ? 'b1' : 'b2'}
               size="md"
               emphasis={timelinesOpen ? 'filled' : 'flat'}
-              icon={<Icon name="timeline" size={23} />}
+              icon={<Icon name={timelinesOpen ? 'arrowLeft' : 'timeline'} size={23} />}
               className="bb-mobile-topbar__icon-btn"
               active={timelinesOpen}
               disabled={isDemo}
-              title={timelinesOpen ? 'Close Timeline Graph' : 'Open Timeline Graph'}
-              aria-label="Timelines"
-              onClick={chat.handleToggleTimelines}
+              title={timelinesOpen ? 'Back to chat' : 'Open Timeline Graph'}
+              aria-label={timelinesOpen ? 'Back to chat' : 'Timelines'}
+              onClick={timelinesOpen ? chat.handleBackToChat || chat.handleToggleTimelines : chat.handleToggleTimelines}
             />
             <Button
               variant="b1"

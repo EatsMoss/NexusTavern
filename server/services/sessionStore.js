@@ -28,6 +28,8 @@ function createDefaultSession() {
     uiState: null,
     presetDraft: null,
     presetDraftUpdatedAtMs: 0,
+    worldDraft: null,
+    worldDraftUpdatedAtMs: 0,
     preAutoSwitchPresets: { openai: '', textgen: '' },
     onboardingDismissed: false,
     updatedAt: new Date().toISOString(),
@@ -144,6 +146,25 @@ function normalizePresetDraft(raw) {
   };
 }
 
+function normalizeWorldDraft(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const bookName = typeof raw.bookName === 'string' ? raw.bookName.trim() : '';
+  if (!bookName) return null;
+  const entries = Array.isArray(raw.entries) ? raw.entries : undefined;
+  const organization =
+    raw.organization && typeof raw.organization === 'object' && !Array.isArray(raw.organization)
+      ? raw.organization
+      : undefined;
+  return {
+    bookName,
+    ...(entries !== undefined ? { entries } : {}),
+    ...(organization !== undefined ? { organization } : {}),
+    updatedAtMs: Number.isFinite(Number(raw.updatedAtMs))
+      ? Number(raw.updatedAtMs)
+      : Date.now(),
+  };
+}
+
 function normalizePreAutoSwitchPresets(raw) {
   const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   return {
@@ -159,6 +180,8 @@ function normalizeSession(raw) {
   const normalizedLastChat = normalizeLastChat(raw.lastChat);
   const normalizedPresetDraft = normalizePresetDraft(raw.presetDraft);
   const rawDraftTs = Number(raw.presetDraftUpdatedAtMs) || 0;
+  const normalizedWorldDraft = normalizeWorldDraft(raw.worldDraft);
+  const rawWorldDraftTs = Number(raw.worldDraftUpdatedAtMs) || 0;
   return {
     ...raw,
     version: 3,
@@ -169,6 +192,11 @@ function normalizeSession(raw) {
     presetDraftUpdatedAtMs: Math.max(
       rawDraftTs,
       Number(normalizedPresetDraft?.updatedAtMs) || 0,
+    ),
+    worldDraft: normalizedWorldDraft,
+    worldDraftUpdatedAtMs: Math.max(
+      rawWorldDraftTs,
+      Number(normalizedWorldDraft?.updatedAtMs) || 0,
     ),
     preAutoSwitchPresets: normalizePreAutoSwitchPresets(raw.preAutoSwitchPresets),
     onboardingDismissed: Boolean(raw.onboardingDismissed),
@@ -228,6 +256,11 @@ export async function saveSession(patch = {}) {
       nextRaw.presetDraft = patch.presetDraft;
       const explicitTs = Number(patch.presetDraft?.updatedAtMs) || 0;
       nextRaw.presetDraftUpdatedAtMs = explicitTs || Date.now();
+    }
+    if ('worldDraft' in patch) {
+      nextRaw.worldDraft = patch.worldDraft;
+      const explicitTs = Number(patch.worldDraft?.updatedAtMs) || 0;
+      nextRaw.worldDraftUpdatedAtMs = explicitTs || Date.now();
     }
     if ('preAutoSwitchPresets' in patch) {
       nextRaw.preAutoSwitchPresets = {

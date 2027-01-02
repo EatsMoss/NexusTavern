@@ -22,6 +22,18 @@
   padding: 2px 2px 18px;
 }
 
+.bb-journal-tome__scroll:has(.bb-journal-hub) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+.bb-journal-tome__stage:has(> .bb-journal-hub),
+.bb-journal-hub {
+  flex: 1 0 auto;
+  min-height: 100%;
+}
+
 .bb-journal-tome__stage,
 .bb-journal-hub,
 .bb-journal-subscreen,
@@ -32,9 +44,54 @@
 }
 
 .bb-journal-hub__top-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  align-items: center;
   gap: var(--bb-space-2, 8px);
+}
+
+.bb-journal-hub__footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: auto;
+  margin-inline: calc(-1 * var(--bb-divider-inset, 12px));
+  padding: 26px var(--bb-divider-inset, 12px) 12px;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    color-mix(in srgb, var(--bb-tome-surface-bg, var(--md-sys-color-background)) 78%, transparent) 42%,
+    color-mix(in srgb, var(--bb-tome-surface-bg, var(--md-sys-color-background)) 96%, transparent) 100%
+  );
+}
+
+.bb-journal-hub__footer > * {
+  pointer-events: auto;
+}
+
+.bb-journal-hub__footer-btn--accent-circle.bb-m3-btn--icon-only {
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background: var(--md-sys-color-primary);
+  border-color: transparent;
+  color: var(--md-sys-color-on-primary);
+}
+
+.bb-journal-hub__footer-btn--accent-circle.bb-m3-btn--icon-only .bb-m3-btn__icon {
+  color: currentColor;
+}
+
+.bb-journal-hub__footer-btn--accent-circle.bb-m3-btn--icon-only:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 88%, var(--md-sys-color-on-primary));
+  border-color: transparent;
+  color: var(--md-sys-color-on-primary);
+}
+
+.bb-journal-hub__footer-btn--accent-circle.bb-m3-btn--icon-only:hover:not(:disabled) .bb-m3-btn__icon {
+  color: currentColor;
 }
 
 .bb-app-shell:not(.bb-app-shell--compact) .bb-journal-tome__scroll {
@@ -114,7 +171,7 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 2px;
+  gap: var(--bb-space-2, 8px);
   min-width: 0;
 }
 
@@ -382,11 +439,32 @@
   gap: 8px;
 }
 
-.bb-journal-book__fixed-header {
-  display: flex;
-  flex-direction: column;
+.bb-journal-book__sticky-sentinel {
+  height: 1px;
+  margin-bottom: -1px;
+  pointer-events: none;
   flex-shrink: 0;
-  gap: var(--bb-space-2, 8px);
+}
+
+.bb-journal-book__sticky-bar {
+  position: sticky;
+  top: 8px;
+  z-index: 14;
+  flex-shrink: 0;
+  border-radius: var(--md-sys-shape-corner-md, 14px);
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, padding 180ms ease;
+}
+
+.bb-journal-book__sticky-bar.is-stuck {
+  padding: 4px 10px;
+  background: color-mix(in srgb, var(--bb-sheet-header-bg, var(--md-sys-color-surface-container-high)) 94%, transparent);
+  border-color: var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  box-shadow: var(--md-sys-elevation-3);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .bb-journal-book {
@@ -405,7 +483,16 @@
   display: flex;
   flex-direction: column;
   gap: var(--bb-space-2, 8px);
-  padding: 0 var(--bb-divider-inset, 2px) 68px;
+  min-height: 100%;
+  padding: 0 var(--bb-divider-inset, 2px) 0;
+  box-sizing: border-box;
+}
+
+.bb-journal-book__entries-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bb-space-2, 8px);
+  flex: 1 0 auto;
 }
 
 .bb-journal-book:has(> .bb-m3-multiselect-bar) .bb-journal-book__entries-scroll {
@@ -413,15 +500,15 @@
 }
 
 .bb-journal-book__footer {
-  position: absolute;
-  left: calc(-1 * var(--bb-divider-inset, 2px));
-  right: calc(-1 * var(--bb-divider-inset, 2px));
+  position: sticky;
   bottom: 0;
   z-index: 12;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  padding: 26px var(--bb-divider-inset, 2px) 2px;
+  margin-top: auto;
+  margin-inline: calc(-1 * var(--bb-divider-inset, 2px));
+  padding: 26px var(--bb-divider-inset, 2px) 12px;
   pointer-events: none;
   background: linear-gradient(
     to bottom,
@@ -481,8 +568,7 @@
   box-sizing: border-box;
 }
 
-.bb-journal-book__fixed-header > .bb-settings-card,
-.bb-journal-book__fixed-header .bb-char-bind-bar,
+.bb-journal-book__bindings .bb-char-bind-bar,
 .bb-journal-book__toolbar > .bb-m3-tabs {
   border-bottom: none;
 }

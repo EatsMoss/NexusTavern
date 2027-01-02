@@ -8,6 +8,7 @@
 }
 
 .bb-virtual-tree__item,
+.bb-virtual-tree > [data-virtual-key],
 .bb-virtual-tree__spacer {
   flex-shrink: 0;
   min-width: 0;
