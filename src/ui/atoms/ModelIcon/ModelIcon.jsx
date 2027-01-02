@@ -195,7 +195,9 @@ export function inferModelFamily(modelId = '', api = '', catalog = getModelIconS
       s.includes('mixtral') ||
       s.includes('pixtral') ||
       s.includes('codestral') ||
-      s.includes('ministral')
+      s.includes('ministral') ||
+      s.includes('magistral') ||
+      s.includes('devstral')
     ) {
       return 'mistralai';
     }

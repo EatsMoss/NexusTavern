@@ -107,12 +107,14 @@ export function PresetSamplersCard({
         protocol: activeModelMeta?.protocol || 'openai',
         routeId: activeModelMeta?.routeId || '',
         connectionType: activeModelMeta?.connectionType || '',
+        capabilityMode: activeModelMeta?.capabilityMode || 'auto',
       }),
     [
       activeModelMeta?.modelId,
       activeModelMeta?.protocol,
       activeModelMeta?.routeId,
       activeModelMeta?.connectionType,
+      activeModelMeta?.capabilityMode,
     ],
   );
 

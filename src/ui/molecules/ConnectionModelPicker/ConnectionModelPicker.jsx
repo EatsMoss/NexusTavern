@@ -239,6 +239,9 @@ export function ConnectionModelPicker({
   const [newBackupKeyDraft, setNewBackupKeyDraft] = useState('');
   const [replacingKeyId, setReplacingKeyId] = useState(null);
   const [replaceKeyDraft, setReplaceKeyDraft] = useState('');
+  const [editBaseUrlDraft, setEditBaseUrlDraft] = useState('');
+  const [editThinkOpenDraft, setEditThinkOpenDraft] = useState('');
+  const [editThinkCloseDraft, setEditThinkCloseDraft] = useState('');
   const [confirmDeleteConnId, setConfirmDeleteConnId] = useState(null);
   const [confirmDeleteKey, setConfirmDeleteKey] = useState(null);
   const [connectionMenuOpen, setConnectionMenuOpen] = useState(false);
@@ -388,6 +391,15 @@ export function ConnectionModelPicker({
     setNewBackupKeyDraft('');
     setConfirmDeleteKey(null);
   }, [pickerConnectionId, expandedKeysConnId]);
+
+  useEffect(() => {
+    if (!expandedKeysConnId) return;
+    const expandedConn = connections.find((c) => c.id === expandedKeysConnId);
+    if (!expandedConn) return;
+    setEditBaseUrlDraft(expandedConn.baseUrl || '');
+    setEditThinkOpenDraft(expandedConn.customThinkingTags?.open || '');
+    setEditThinkCloseDraft(expandedConn.customThinkingTags?.close || '');
+  }, [expandedKeysConnId, connections]);
 
   const familyFilter = filtersByConnection[pickerConnectionId] || 'all';
   const setFamilyFilter = useCallback((next) => {
@@ -1343,6 +1355,131 @@ export function ConnectionModelPicker({
                           />
                         }
                       />
+
+                      <div className="bb-conn-picker__conn-opts">
+                        {conn.type !== 'official_api' && (
+                          <div className="bb-conn-picker__conn-opt-block">
+                            <span className="bb-conn-picker__keys-title">Server URL</span>
+                            <Input
+                              type="url"
+                              mono
+                              size="sm"
+                              placeholder="http://localhost:11434/v1"
+                              value={editBaseUrlDraft}
+                              onChange={(e) => setEditBaseUrlDraft(e.target.value)}
+                              trailing={
+                                <Button
+                                  iconSize={16}
+                                  variant="b2"
+                                  size="sm"
+                                  icon="check"
+                                  title="Save server URL"
+                                  disabled={
+                                    isBusy ||
+                                    !editBaseUrlDraft.trim() ||
+                                    editBaseUrlDraft.trim() === (conn.baseUrl || '').trim()
+                                  }
+                                  onClick={() =>
+                                    runConnAction(conn.id, () =>
+                                      onUpdateConnection?.(conn.id, {
+                                        baseUrl: editBaseUrlDraft.trim(),
+                                      }),
+                                    )
+                                  }
+                                />
+                              }
+                            />
+                          </div>
+                        )}
+
+                        <div className="bb-conn-picker__conn-opt-toggle">
+                          <IconToggleButton
+                            variant="ghost"
+                            icon={<Icon name="sliders" size={16} />}
+                            label="Unlock All Samplers"
+                            tooltip="Bypass automatic model rules and unlock all local samplers & reasoning for new or custom models"
+                            active={conn.capabilityMode === 'universal_local'}
+                            disabled={isBusy}
+                            onToggle={(checked) =>
+                              runConnAction(conn.id, () =>
+                                onUpdateConnection?.(conn.id, {
+                                  capabilityMode: checked ? 'universal_local' : 'auto',
+                                }),
+                              )
+                            }
+                          />
+                        </div>
+
+                        <div className="bb-conn-picker__conn-opt-block">
+                          <span className="bb-conn-picker__keys-title">
+                            Custom Thinking Tags (Optional)
+                          </span>
+                          <div className="bb-conn-picker__think-tags-row">
+                            <Input
+                              size="sm"
+                              mono
+                              placeholder="Open (e.g. <thought>)"
+                              value={editThinkOpenDraft}
+                              onChange={(e) => setEditThinkOpenDraft(e.target.value)}
+                            />
+                            <Input
+                              size="sm"
+                              mono
+                              placeholder="Close (e.g. </thought>)"
+                              value={editThinkCloseDraft}
+                              onChange={(e) => setEditThinkCloseDraft(e.target.value)}
+                            />
+                            <Button
+                              iconSize={16}
+                              variant="b2"
+                              size="sm"
+                              icon="check"
+                              title="Save custom thinking tags"
+                              disabled={
+                                isBusy ||
+                                (Boolean(editThinkOpenDraft.trim()) !==
+                                  Boolean(editThinkCloseDraft.trim())) ||
+                                (editThinkOpenDraft.trim() ===
+                                  (conn.customThinkingTags?.open || '') &&
+                                  editThinkCloseDraft.trim() ===
+                                    (conn.customThinkingTags?.close || ''))
+                              }
+                              onClick={() =>
+                                runConnAction(conn.id, () =>
+                                  onUpdateConnection?.(conn.id, {
+                                    customThinkingTags:
+                                      editThinkOpenDraft.trim() && editThinkCloseDraft.trim()
+                                        ? {
+                                            open: editThinkOpenDraft.trim(),
+                                            close: editThinkCloseDraft.trim(),
+                                          }
+                                        : null,
+                                  }),
+                                )
+                              }
+                            />
+                            {conn.customThinkingTags?.open && (
+                              <Button
+                                iconSize={16}
+                                variant="b2"
+                                size="sm"
+                                icon="close"
+                                title="Clear custom thinking tags"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  runConnAction(conn.id, async () => {
+                                    await onUpdateConnection?.(conn.id, {
+                                      customThinkingTags: null,
+                                    });
+                                    setEditThinkOpenDraft('');
+                                    setEditThinkCloseDraft('');
+                                  })
+                                }
+                              />
+                            )}
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
