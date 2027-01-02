@@ -880,6 +880,7 @@ async function streamChatGenerationInternal({
   requestId = '',
   ephemeralPluginContributions = [],
   characterAvatar = '',
+  groupId = '',
   cardOverride = null,
   chatFileName = '',
   messagesOverride = null,
@@ -984,6 +985,7 @@ async function streamChatGenerationInternal({
 
   let compiled = await prepareChatPrompt({
     characterAvatar,
+    groupId,
     cardOverride,
     chatFileName,
     messagesOverride,
@@ -1110,6 +1112,7 @@ async function streamChatGenerationInternal({
     try {
       const fallbackCompiled = await prepareChatPrompt({
         characterAvatar,
+        groupId,
         cardOverride,
         chatFileName,
         messagesOverride,

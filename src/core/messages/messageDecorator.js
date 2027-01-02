@@ -7,6 +7,7 @@
  * (tables, <details>, inputs, custom structures) is never rewritten.
  */
 
+import { cardText } from './cardMacros.js';
 import {
   startsWithDialogueOpenQuote,
   hasUnclosedDialogueQuote,
@@ -239,9 +240,10 @@ export function extractLatestReasoningHeading(reasoningText = '') {
   return latest;
 }
 
-/** Resolves supported macros for display without changing persisted variable state. */
 export function replaceDisplayMacros(text, userName, charName, context = {}) {
-  return resolveDisplayMacros(text, { ...context, userName, charName });
+  return resolveDisplayMacros(cardText(text, 'display'), {
+    ...context, userName, charName,
+  });
 }
 
 const BLOCK_ELEMENT_TAGS = new Set([
