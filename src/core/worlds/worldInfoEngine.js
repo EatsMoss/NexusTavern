@@ -7,6 +7,7 @@ import {
 import { normalizeLoreEntry } from './worldInfoEntryCodec.js';
 import { compareActivatedWorldEntries } from './worldEntrySort.js';
 import { packLoreBudget, resolveLoreBudget } from '../lore/packer.js';
+import { cardText } from '../messages/cardMacros.js';
 import {
   matchWorldInfoKey,
   evaluateSecondaryLogic,
@@ -55,7 +56,7 @@ function buildEntryBaseHaystack(entry, messageStrings, cfg, extraContext) {
   if (entry.matchCharacterDepthPrompt && extraContext.depthPrompt) {
     chunks.push(extraContext.depthPrompt);
   }
-  return chunks.join('\n');
+  return cardText(chunks.join('\n'));
 }
 
 function checkEntryAgainstBuffer(entry, bufferText, cfg) {
@@ -190,7 +191,7 @@ export function runWorldInfoEngine({
     for (const winner of groupWinners) {
       activatedMap.set(winner.compositeId, winner);
       if (!winner.entry.preventRecursion && winner.entry.content) {
-        nextRecursionTexts.push(winner.entry.content);
+        nextRecursionTexts.push(cardText(winner.entry.content));
       }
     }
 

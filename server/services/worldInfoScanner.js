@@ -221,7 +221,7 @@ export function scanWorldInfoForPrompt({
     if (!resolvedContent) continue;
     const formatted =
       wiFormat && wiFormat.includes('{0}')
-        ? resolveMacros(wiFormat.replace(/\{0\}/g, resolvedContent), macroCtx)
+        ? wiFormat.replaceAll('{0}', () => resolvedContent)
         : resolvedContent;
 
     const tok = estimateTokens(formatted);
