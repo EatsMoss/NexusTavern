@@ -128,10 +128,10 @@ test('built-in contributions preserve owners, settings commands and honest appli
   let enabled;
   const items = getBuiltInPluginContributions({ regexWorkspace: { masterEnabled: true, activeScripts: [{}, { disabled: true }],
     handleToggleMaster: (value) => { enabled = value; } } });
-  assert.deepEqual(items.map(({ id }) => id), ['regex', 'recap', 'refusal', 'comfyui', 'st-importer']);
+  assert.deepEqual(items.map(({ id }) => id), ['regex', 'recap', 'auto-title', 'refusal', 'comfyui', 'st-importer']);
   assert.equal(items[0].badge, '1 active'); await items[0].toggle(false); assert.equal(enabled, false);
   assert.ok(items.every((item) => item.builtIn && item.version === '0.8.0'));
-  assert.equal(items[4].toggle, null);
+  assert.equal(items[5].toggle, null);
 });
 
 test('diagnostic projection rejects forged messages and unknown codes', () => {
