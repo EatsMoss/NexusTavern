@@ -39,6 +39,7 @@ import { buildMacroContext } from '@core/macros/macroContext.js';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { useLocalDay } from '@core/hooks/useLocalDay.js';
 import { buildMessageDaySeparators } from '@core/messages/messageTimestamp.js';
+import { subscribeLiveStreamOverlay } from '@core/chats/liveStreamStore.js';
 import {
   createStreamWheelDetachState,
   shouldDetachStreamOnWheel,
@@ -450,7 +451,7 @@ export function ChatViewport({
       },
       {
         root: streamEl,
-        rootMargin: '2200px 0px',
+        rootMargin: '1100px 0px',
       },
     );
     slotIoRef.current = io;
@@ -1407,6 +1408,28 @@ export function ChatViewport({
     syncScrollEdges,
   ]);
 
+  // Follow live 60fps streaming growth directly without re-rendering ChatViewport/AppShell.
+  useEffect(() => {
+    if (!isGenerating) return undefined;
+    let liveScrollRaf = 0;
+    const unsubscribe = subscribeLiveStreamOverlay(() => {
+      if (liveScrollRaf) return;
+      liveScrollRaf = requestAnimationFrame(() => {
+        liveScrollRaf = 0;
+        const el = resolvedStreamRef.current;
+        if (!el || branchSlidingRef.current || swipeTransitionBusyRef.current) return;
+        const autoScrollEnabled =
+          getCustomizationRuntimeSnapshot()?.chatAndAi?.autoScrollOnStream !== false;
+        if (!autoScrollEnabled || !isPinnedToBottomRef.current) return;
+        applyProgrammaticScrollToBottom(el);
+      });
+    });
+    return () => {
+      unsubscribe();
+      if (liveScrollRaf) cancelAnimationFrame(liveScrollRaf);
+    };
+  }, [isGenerating, resolvedStreamRef, applyProgrammaticScrollToBottom]);
+
   const lastMessageItem = messages.length > 0 ? messages[messages.length - 1] : null;
   const lastSwipeTrackKey = lastMessageItem
     ? `${activeChatFile || 'demo'}:${lastMessageItem.index ?? ''}:${
@@ -2285,7 +2308,7 @@ export function ChatViewport({
               onDelete={hasActions && onDeleteMessage ? handleDeleteSingleMessage : undefined}
               onDuplicate={hasActions && onDuplicateMessage ? duplicateWithMotion : undefined}
               onMove={hasActions && onMoveMessage ? moveWithMotion : undefined}
-              canMoveUp={resolvedIdx > 1 || (resolvedIdx === 1 && messages.find((message) => message.index === 0)?.isUser)}
+              canMoveUp={resolvedIdx > 1 || (resolvedIdx === 1 && Boolean(messages[0]?.index === 0 && messages[0]?.isUser))}
               canMoveDown={(resolvedIdx > 0 || normalizedMessage.isUser) && resolvedIdx < Number(chatMetaStats.totalMessages || messages.length) - 1}
               onManageCheckpoint={!normalizedMessage.plugin ? onManageCheckpoint : undefined}
               onReturnToParentChat={

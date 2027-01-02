@@ -6,6 +6,7 @@ import React, {
   useState,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useCallback,
   useSyncExternalStore,
@@ -31,6 +32,11 @@ import { PluginRichMessage } from '../../molecules/PluginRichMessage/PluginRichM
 import { MessageMetadataButton } from '../../molecules/MessageMetadataButton/MessageMetadataButton.jsx';
 import { shouldSubmitMessageEditOnKeyDown } from '@core/chats/messageMultiSelectMath.js';
 import { CHAT_PORTRAIT_SCALE, normalizeChatPortraitScale } from '@core/chats/chatPortraitPresentation.js';
+import {
+  getLiveStreamOverlay,
+  mergeLiveStreamOverlay,
+  subscribeLiveStreamOverlay,
+} from '@core/chats/liveStreamStore.js';
 import {
   getCustomizationRuntimeSnapshot,
   subscribeCustomizationRuntime,
@@ -60,6 +66,8 @@ import './ChatMessageCardControls.css';
 import './ChatMessageCardPortraits.css';
 
 const renderPlainContentSurface = (content) => content;
+const noopSubscribeLiveStream = () => () => {};
+const getNullLiveStreamOverlay = () => null;
 
 function getMessageMetadataPrefsSnapshot() {
   const ai = getCustomizationRuntimeSnapshot()?.chatAndAi;
@@ -86,7 +94,7 @@ function ChatMessageCardInner({
   imageSwipeOptionsBusy = false,
   onSaveImagePrompt,
   onToggleImageSwipeOption,
-  message,
+  message: rawMessage,
   chatScopeKey = '',
   depth = 0,
   isLast = false,
@@ -129,6 +137,16 @@ function ChatMessageCardInner({
   recapCompressDepth = null,
   submitShortcutMode = null,
 }) {
+  const isRawStreaming = Boolean(rawMessage?.isStreaming);
+  const liveStreamOverlay = useSyncExternalStore(
+    isRawStreaming ? subscribeLiveStreamOverlay : noopSubscribeLiveStream,
+    isRawStreaming ? getLiveStreamOverlay : getNullLiveStreamOverlay,
+    getNullLiveStreamOverlay,
+  );
+  const message = useMemo(
+    () => mergeLiveStreamOverlay(rawMessage, liveStreamOverlay, isLast),
+    [rawMessage, liveStreamOverlay, isLast],
+  );
   const { isMobile } = useViewport();
   const metadataPrefs = useSyncExternalStore(
     subscribeCustomizationRuntime,

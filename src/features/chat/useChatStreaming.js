@@ -7,6 +7,10 @@ import {
   submitImageReview,
 } from '@core/api/apiHubApi.js';
 import { fetchCharacterChats } from '@core/chats/chatsApi.js';
+import {
+  publishLiveStreamFrame,
+  clearLiveStreamOverlay,
+} from '@core/chats/liveStreamStore.js';
 import { isStreamTabHidden, subscribeStreamVisibility } from '@core/chats/streamVisibility.js';
 import { prepareNotificationAudio } from '@core/customization/notificationAudio.js';
 import { insertComfyChatMessage, materializeComfyReply } from '@core/comfyui/chatMessages.js';
@@ -382,6 +386,8 @@ function flushStreamFrame({
   });
 }
 
+const commitStreamFrame = flushStreamFrame;
+
 async function recoverPostStreamState({
   streamErrorMsg,
   discardAttemptOutput = false,
@@ -659,6 +665,7 @@ export function useChatStreaming({
       let textBudgetCarry = 0;
       let streamErrorMsg = '';
       let discardAttemptOutput = false;
+      let pendingComfyMaterialize = false;
       const preStreamSnapshot = Array.isArray(messages) ? messages : null;
 
       if (mode !== 'image_swipe') applyOptimisticStreamStart(setMessages, {
@@ -685,6 +692,15 @@ export function useChatStreaming({
             : prev,
         );
       }
+
+      // Route 60fps pacer ticks to liveStreamStore so AppShell/ChatViewport do not re-render.
+      const flushStreamFrame = (frameParams) => {
+        publishLiveStreamFrame(frameParams);
+        if (pendingComfyMaterialize && frameParams.streamText?.trim()) {
+          pendingComfyMaterialize = false;
+          commitStreamFrame(frameParams);
+        }
+      };
 
       const scheduleUiFlush = () => {
         if (mode === 'image_swipe') return;
@@ -917,6 +933,7 @@ export function useChatStreaming({
                     ? { ...image, id: message.id } : message));
                   return;
                 }
+                if (image.isSystem) pendingComfyMaterialize = true;
                 setMessages((previous) => insertComfyChatMessage(previous, image, { tempStreamId, totalMessages: evt.totalMessages }));
                 setChatMetaStats((previous) => ({ ...previous, totalMessages: evt.totalMessages, endIndex: evt.totalMessages }));
               } else if (evt.type === 'image_status') {
@@ -1105,6 +1122,34 @@ export function useChatStreaming({
       } finally {
         finishReasoning();
         unsubscribeVisibility();
+        if (
+          !receivedDone &&
+          !isRealCard &&
+          (displayedText || displayedReasoning) &&
+          latestContextRef.current.selectedCardId === streamCardId &&
+          latestContextRef.current.activeChatFile === targetFile
+        ) {
+          commitStreamFrame({
+            mode,
+            tempStreamId,
+            targetMessageIndex,
+            baseText,
+            baseReasoning,
+            streamText: displayedText,
+            streamReasoning: displayedReasoning,
+            reasoningDurationMs: reasoningClock.durationMs,
+            streamPhase: null,
+            streamStalled: false,
+            streamStatus: null,
+            streamApiName,
+            streamModelName,
+            streamFallbackInfo,
+            streamWorldInfoInfo,
+            activeCharacterName,
+            setMessages,
+          });
+        }
+        clearLiveStreamOverlay();
         if (latestContextRef.current.selectedCardId === streamCardId
           && latestContextRef.current.activeChatFile === targetFile) {
           setMessages((previous) => previous.map((message) => message.imageGenerating
